@@ -24,7 +24,7 @@ export default function MaintenanceModal({ machineId, maintenance, onClose, onSa
   const [service, setService] = useState(maintenance?.service ?? "");
   const [workshop, setWorkshop] = useState(maintenance?.workshop ?? "");
   const [kind, setKind] = useState<"preventive" | "corrective">(
-    (maintenance?.kind as "preventive" | "corrective") ?? "corrective"
+    (maintenance?.kind as "preventive" | "corrective") ?? "preventive"
   );
   const [cost, setCost] = useState(maintenance?.cost?.toString() ?? "");
   const [notes, setNotes] = useState(maintenance?.notes ?? "");
