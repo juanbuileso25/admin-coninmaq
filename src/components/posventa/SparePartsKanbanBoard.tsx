@@ -1,7 +1,7 @@
 import { useRef, useState, useEffect, useCallback } from "react";
 import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
-import { Clock, Phone, Wrench, FileText, GripVertical, ChevronDown, Package, Trash2, AlertTriangle } from "lucide-react";
+import { Clock, Phone, Wrench, FileText, GripVertical, ChevronDown, Package, Trash2, AlertTriangle, Building2 } from "lucide-react";
 import {
   api,
   type SparePartRequest,
@@ -131,11 +131,19 @@ function SparePartCard({ request: req, onMove, onDragStart, onTouchOver, onClick
         <div className="flex items-start justify-between gap-2">
           <div className="flex-1 min-w-0 cursor-pointer" onClick={() => onClick(req)}>
             <p className="font-mono text-[11px] text-accent">{req.request_number}</p>
-            <p className="text-fg text-sm font-medium truncate mt-0.5">
-              {req.lead_name ?? <span className="text-fg-6 italic">Sin nombre</span>}
-            </p>
-            {req.lead_company && (
-              <p className="text-fg-5 text-xs truncate">{req.lead_company}</p>
+            {req.lead_company ? (
+              <>
+                <p className="text-fg text-sm font-medium truncate mt-0.5 flex items-center gap-1">
+                  <Building2 size={11} />{req.lead_company}
+                </p>
+                {req.lead_name && (
+                  <p className="text-fg-5 text-xs truncate">{req.lead_name}</p>
+                )}
+              </>
+            ) : (
+              <p className="text-fg text-sm font-medium truncate mt-0.5">
+                {req.lead_name ?? <span className="text-fg-6 italic">Sin nombre</span>}
+              </p>
             )}
           </div>
           <button

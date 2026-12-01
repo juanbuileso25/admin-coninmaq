@@ -380,12 +380,18 @@ function KanbanCard({ lead, onMoveStage, onDragStart, onTouchOver, onClick, onDe
       <div className="pl-1 space-y-2">
         <div className="flex items-start justify-between gap-2">
           <div className="flex-1 min-w-0 cursor-pointer" onClick={() => onClick(lead)}>
-            <p className="text-fg text-sm font-medium truncate">
-              {lead.name ?? <span className="text-fg-6 italic">Sin nombre</span>}
-            </p>
-            {lead.company && (
-              <p className="text-fg-5 text-xs truncate flex items-center gap-1 mt-0.5">
-                <Building2 size={10} />{lead.company}
+            {lead.company ? (
+              <>
+                <p className="text-fg text-sm font-medium truncate flex items-center gap-1">
+                  <Building2 size={11} />{lead.company}
+                </p>
+                {lead.name && (
+                  <p className="text-fg-5 text-xs truncate mt-0.5">{lead.name}</p>
+                )}
+              </>
+            ) : (
+              <p className="text-fg text-sm font-medium truncate">
+                {lead.name ?? <span className="text-fg-6 italic">Sin nombre</span>}
               </p>
             )}
           </div>
