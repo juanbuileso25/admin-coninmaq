@@ -20,6 +20,18 @@ const STAGE_COLORS: Record<PipelineStage, { col: string; badge: string; badgeAct
   referido:             { col: "border-t-pink-400",    badge: "bg-pink-500/15 text-pink-300 border-pink-500/30",      badgeActive: "bg-pink-500/30 text-pink-200 border-pink-400",      dot: "bg-pink-400"    },
 };
 
+// Devuelve false si company es null, vacio o un valor "no-empresa" como "persona natural".
+// Cuando no es empresa real, el pipeline muestra el nombre del contacto como titulo.
+function isRealCompany(value: string | null | undefined): value is string {
+  if (!value) return false;
+  const norm = value.trim().toLowerCase();
+  if (!norm) return false;
+  if (norm === "persona natural" || norm === "persona-natural") return false;
+  if (norm === "natural") return false;
+  if (norm === "n/a" || norm === "na" || norm === "-") return false;
+  return true;
+}
+
 function timeAgo(dateStr: string): string {
   const diff = Date.now() - new Date(dateStr).getTime();
   const mins = Math.floor(diff / 60000);
@@ -380,7 +392,7 @@ function KanbanCard({ lead, onMoveStage, onDragStart, onTouchOver, onClick, onDe
       <div className="pl-1 space-y-2">
         <div className="flex items-start justify-between gap-2">
           <div className="flex-1 min-w-0 cursor-pointer" onClick={() => onClick(lead)}>
-            {lead.company ? (
+            {isRealCompany(lead.company) ? (
               <>
                 <p className="text-fg text-sm font-medium truncate flex items-center gap-1">
                   <Building2 size={11} />{lead.company}
