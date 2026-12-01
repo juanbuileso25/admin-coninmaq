@@ -17,6 +17,17 @@ const STAGE_COLORS: Record<SparePartStage, { col: string; badge: string; dot: st
   venta_perdida:         { col: "border-t-red-400",     badge: "bg-red-500/15 text-red-300 border-red-500/30",           dot: "bg-red-400"     },
 };
 
+// Devuelve false si company es null, vacio o un valor "no-empresa" como "persona natural".
+function isRealCompany(value: string | null | undefined): value is string {
+  if (!value) return false;
+  const norm = value.trim().toLowerCase();
+  if (!norm) return false;
+  if (norm === "persona natural" || norm === "persona-natural") return false;
+  if (norm === "natural") return false;
+  if (norm === "n/a" || norm === "na" || norm === "-") return false;
+  return true;
+}
+
 function timeAgo(dateStr: string): string {
   const diff = Date.now() - new Date(dateStr).getTime();
   const mins = Math.floor(diff / 60000);
@@ -131,7 +142,7 @@ function SparePartCard({ request: req, onMove, onDragStart, onTouchOver, onClick
         <div className="flex items-start justify-between gap-2">
           <div className="flex-1 min-w-0 cursor-pointer" onClick={() => onClick(req)}>
             <p className="font-mono text-[11px] text-accent">{req.request_number}</p>
-            {req.lead_company ? (
+            {isRealCompany(req.lead_company) ? (
               <>
                 <p className="text-fg text-sm font-medium truncate mt-0.5 flex items-center gap-1">
                   <Building2 size={11} />{req.lead_company}
