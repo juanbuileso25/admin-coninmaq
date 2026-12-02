@@ -6,16 +6,18 @@ import {
 import { toast } from "sonner";
 import {
   api,
-  type LeadNoteResponse,
-  type LeadTrackingResponse,
+  type NoteResponse,
+  type TrackingResponse,
   type TimelineEvent,
+  type TraceabilityEntityType,
   type PipelineStage,
   PIPELINE_STAGE_LABELS,
 } from "../../services/api";
 import DatePicker from "../ui/DatePicker";
 
 interface Props {
-  leadId: number;
+  entityType: TraceabilityEntityType;
+  entityId: string | number;
   currentUserId: string | null;
   onChanged?: () => void;
 }
@@ -83,9 +85,9 @@ function relativeTime(iso: string): string {
   return new Date(iso).toLocaleDateString("es-CO");
 }
 
-export default function LeadTraceabilityTab({ leadId, currentUserId, onChanged }: Props) {
-  const [notes, setNotes] = useState<LeadNoteResponse[]>([]);
-  const [tracking, setTracking] = useState<LeadTrackingResponse | null>(null);
+export default function TraceabilityTab({ entityType, entityId, currentUserId, onChanged }: Props) {
+  const [notes, setNotes] = useState<NoteResponse[]>([]);
+  const [tracking, setTracking] = useState<TrackingResponse | null>(null);
   const [timeline, setTimeline] = useState<TimelineEvent[]>([]);
   const [loading, setLoading] = useState(true);
 
@@ -105,9 +107,9 @@ export default function LeadTraceabilityTab({ leadId, currentUserId, onChanged }
     setLoading(true);
     try {
       const [n, t, tl] = await Promise.all([
-        api.bot.leadNotes(leadId),
-        api.bot.leadTracking(leadId),
-        api.bot.leadTimeline(leadId),
+        api.traceability.notes(entityType, entityId),
+        api.traceability.tracking(entityType, entityId),
+        api.traceability.timeline(entityType, entityId),
       ]);
       setNotes(n);
       setTracking(t);
@@ -133,13 +135,13 @@ export default function LeadTraceabilityTab({ leadId, currentUserId, onChanged }
     }
   }
 
-  useEffect(() => { loadAll(); /* eslint-disable-next-line */ }, [leadId]);
+  useEffect(() => { loadAll(); /* eslint-disable-next-line */ }, [entityType, entityId]);
 
   async function handleAddNote() {
     if (!newNoteBody.trim()) return;
     setSavingNote(true);
     try {
-      await api.bot.createLeadNote(leadId, { body: newNoteBody.trim() });
+      await api.traceability.createNote(entityType, entityId, { body: newNoteBody.trim() });
       setNewNoteBody("");
       await loadAll();
       onChanged?.();
@@ -152,9 +154,9 @@ export default function LeadTraceabilityTab({ leadId, currentUserId, onChanged }
     }
   }
 
-  async function handleTogglePin(note: LeadNoteResponse) {
+  async function handleTogglePin(note: NoteResponse) {
     try {
-      await api.bot.updateLeadNote(leadId, note.id, { is_pinned: !note.is_pinned });
+      await api.traceability.updateNote(entityType, entityId, note.id, { is_pinned: !note.is_pinned });
       await loadAll();
     } catch (e: unknown) {
       const err = e as { detail?: string };
@@ -162,10 +164,10 @@ export default function LeadTraceabilityTab({ leadId, currentUserId, onChanged }
     }
   }
 
-  async function handleEditSave(note: LeadNoteResponse) {
+  async function handleEditSave(note: NoteResponse) {
     if (!editingBody.trim()) return;
     try {
-      await api.bot.updateLeadNote(leadId, note.id, { body: editingBody.trim() });
+      await api.traceability.updateNote(entityType, entityId, note.id, { body: editingBody.trim() });
       setEditingNoteId(null);
       setEditingBody("");
       await loadAll();
@@ -176,10 +178,10 @@ export default function LeadTraceabilityTab({ leadId, currentUserId, onChanged }
     }
   }
 
-  async function handleDelete(note: LeadNoteResponse) {
+  async function handleDelete(note: NoteResponse) {
     if (!confirm("¿Eliminar esta nota?")) return;
     try {
-      await api.bot.deleteLeadNote(leadId, note.id);
+      await api.traceability.deleteNote(entityType, entityId, note.id);
       await loadAll();
       onChanged?.();
       toast.success("Nota eliminada");
@@ -199,7 +201,7 @@ export default function LeadTraceabilityTab({ leadId, currentUserId, onChanged }
         const timePart = actionTime || "00:00";
         isoUtc = new Date(`${actionDate}T${timePart}`).toISOString();
       }
-      await api.bot.updateLeadTracking(leadId, {
+      await api.traceability.updateTracking(entityType, entityId, {
         next_action_text: actionText || null,
         next_action_at: isoUtc,
       });
@@ -482,7 +484,9 @@ function eventDotClass(e: TimelineEvent): string {
     case "note":            return e.is_pinned ? "bg-amber-400" : "bg-blue-400";
     case "stage_change":    return "bg-violet-400";
     case "quotation_sent":  return "bg-accent";
-    case "advisor_assigned": return "bg-pink-400";
+    case "service_order_status": return "bg-purple-400";
+    case "rental_assignment":    return "bg-emerald-400";
+    case "rental_maintenance":   return "bg-cyan-400";
     default: return "bg-fg-6";
   }
 }

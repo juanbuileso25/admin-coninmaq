@@ -1,21 +1,24 @@
 import { useEffect, useState } from "react";
 import { useParams, useNavigate } from "react-router-dom";
-import { ArrowLeft, ClipboardList, Settings, Wrench, Paperclip, ImageOff, ExternalLink, Pencil } from "lucide-react";
+import { ArrowLeft, ClipboardList, Settings, Wrench, Paperclip, ImageOff, ExternalLink, Pencil, Target } from "lucide-react";
 import { api, type RentalMachineDetail } from "../../services/api";
 import RentalReadingsTab from "../../components/renta/RentalReadingsTab";
 import RentalAssignmentsTab from "../../components/renta/RentalAssignmentsTab";
 import RentalMaintenancesTab from "../../components/renta/RentalMaintenancesTab";
 import RentalAttachmentsTab from "../../components/renta/RentalAttachmentsTab";
 import NewMachineModal from "../../components/renta/NewMachineModal";
+import TraceabilityTab from "../../components/traceability/TraceabilityTab";
+import { useAuth } from "../../hooks/useAuth";
 import { toast } from "sonner";
 
-type TabKey = "readings" | "config" | "maintenance" | "attachments";
+type TabKey = "readings" | "config" | "maintenance" | "attachments" | "trazabilidad";
 
 const TABS: { key: TabKey; label: string; icon: React.ReactNode }[] = [
   { key: "readings",     label: "Facturación",  icon: <ClipboardList size={14} /> },
   { key: "config",       label: "Configuración", icon: <Settings size={14} /> },
   { key: "maintenance",  label: "Hoja de vida",  icon: <Wrench size={14} /> },
   { key: "attachments",  label: "Adjuntos",      icon: <Paperclip size={14} /> },
+  { key: "trazabilidad", label: "Trazabilidad",  icon: <Target size={14} /> },
 ];
 
 export default function RentalMachineDetailPage() {
@@ -130,6 +133,7 @@ export default function RentalMachineDetailPage() {
         {tab === "config"      && <RentalAssignmentsTab machineId={m.id} assignments={data.assignments} onChange={load} />}
         {tab === "maintenance" && <RentalMaintenancesTab machineId={m.id} />}
         {tab === "attachments" && <RentalAttachmentsTab machineId={m.id} />}
+        {tab === "trazabilidad" && <TrazabilidadWrapper machineId={m.id} />}
       </div>
 
       {showEditModal && (
@@ -144,5 +148,16 @@ export default function RentalMachineDetailPage() {
         />
       )}
     </div>
+  );
+}
+
+function TrazabilidadWrapper({ machineId }: { machineId: string }) {
+  const { user } = useAuth();
+  return (
+    <TraceabilityTab
+      entityType="rental_machine"
+      entityId={machineId}
+      currentUserId={user?.id ?? null}
+    />
   );
 }

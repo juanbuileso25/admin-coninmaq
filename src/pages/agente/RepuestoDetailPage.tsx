@@ -4,6 +4,8 @@ import { ArrowLeft, FileText, Plus, Trash2, Loader2, Pencil, Check, X } from "lu
 import { toast } from "sonner";
 import { api, type SparePartRequest, type SparePartRequestItem, type BotMessageResponse } from "../../services/api";
 import ChatViewer from "../../components/agente/ChatViewer";
+import TraceabilityTab from "../../components/traceability/TraceabilityTab";
+import { useAuth } from "../../hooks/useAuth";
 import NuevoPresupuestoRepuestosDrawer from "../../components/agente/NuevoPresupuestoRepuestosDrawer";
 
 const STATUSES = ["pendiente", "cotizado", "pedido", "entregado", "cancelado"] as const;
@@ -23,7 +25,7 @@ function StatusBadge({ status }: { status: string }) {
   );
 }
 
-type Tab = "solicitud" | "conversacion";
+type Tab = "solicitud" | "conversacion" | "trazabilidad";
 
 export default function RepuestoDetailPage() {
   const { id } = useParams<{ id: string }>();
@@ -234,6 +236,7 @@ export default function RepuestoDetailPage() {
         {([
           { key: "solicitud",    label: "Solicitud" },
           { key: "conversacion", label: "Conversación" },
+          { key: "trazabilidad", label: "Trazabilidad" },
         ] as { key: Tab; label: string }[]).map(({ key, label }) => (
           <button
             key={key}
@@ -533,6 +536,22 @@ export default function RepuestoDetailPage() {
           )}
         </div>
       )}
+
+      {/* ── TAB: Trazabilidad ─────────────────────────────────────────────── */}
+      {tab === "trazabilidad" && req && (
+        <TrazabilidadReqWrapper requestId={req.id} />
+      )}
     </div>
+  );
+}
+
+function TrazabilidadReqWrapper({ requestId }: { requestId: number }) {
+  const { user } = useAuth();
+  return (
+    <TraceabilityTab
+      entityType="spare_part_request"
+      entityId={requestId}
+      currentUserId={user?.id ?? null}
+    />
   );
 }
