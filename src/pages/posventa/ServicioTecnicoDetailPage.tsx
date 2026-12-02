@@ -1,9 +1,11 @@
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useNavigate, useParams } from "react-router-dom";
+import TraceabilityTab from "../../components/traceability/TraceabilityTab";
+import { useAuth } from "../../hooks/useAuth";
 import {
   ArrowLeft, Loader2, Save, Upload, Trash2, Paperclip,
-  Wrench, History, Package, Plus, FileText, Download, Mail, X, Send, CheckSquare, Square,
+  Wrench, History, Package, Plus, FileText, Download, Mail, X, Send, CheckSquare, Square, Target,
   Check, PauseCircle,
 } from "lucide-react";
 import { toast } from "sonner";
@@ -26,7 +28,7 @@ const STATUS_COLORS: Record<ServiceStatus, string> = {
   cerrado:            "bg-zinc-500/15 text-zinc-300 border-zinc-500/30",
 };
 
-type Tab = "info" | "trabajo" | "checklist" | "repuestos" | "archivos" | "historial";
+type Tab = "info" | "trabajo" | "checklist" | "repuestos" | "archivos" | "historial" | "trazabilidad";
 
 export default function ServicioTecnicoDetailPage() {
   const { id } = useParams<{ id: string }>();
@@ -146,6 +148,7 @@ export default function ServicioTecnicoDetailPage() {
           { k: "repuestos",  label: "Repuestos usados", icon: Package },
           { k: "archivos",   label: "Archivos",        icon: Paperclip },
           { k: "historial",  label: "Historial",       icon: History },
+          { k: "trazabilidad", label: "Trazabilidad",   icon: Target },
         ] as const).map(t => (
           <button
             key={t.k}
@@ -168,6 +171,7 @@ export default function ServicioTecnicoDetailPage() {
       {tab === "repuestos" && <RepuestosTab order={order} onUpdated={setOrder} />}
       {tab === "archivos"  && <ArchivosTab order={order} onUpdated={setOrder} />}
       {tab === "historial" && <HistorialTab order={order} />}
+      {tab === "trazabilidad" && <TrazabilidadOSWrapper orderId={String(order.id)} />}
 
       {showSendModal && (
         <EnviarReporteModal
@@ -871,5 +875,16 @@ function TextArea({ label, value, onChange, rows = 4 }: { label: string; value: 
       <textarea rows={rows} value={value} onChange={e => onChange(e.target.value)}
         className="w-full bg-surface-3 border border-border text-fg px-3 py-2 text-sm outline-none focus:border-accent resize-none" />
     </Field>
+  );
+}
+
+function TrazabilidadOSWrapper({ orderId }: { orderId: string }) {
+  const { user } = useAuth();
+  return (
+    <TraceabilityTab
+      entityType="service_order"
+      entityId={orderId}
+      currentUserId={user?.id ?? null}
+    />
   );
 }

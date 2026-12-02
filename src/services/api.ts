@@ -914,9 +914,15 @@ export type BotLeadResponse = {
   notes_count?: number | null;
 };
 
-export type LeadNoteResponse = {
+// ── Traceability (notas, tracking, timeline) — genérico para todas las entidades ──
+
+export type TraceabilityEntityType =
+  | "bot_lead" | "rental_machine" | "service_order" | "spare_part_request";
+
+export type NoteResponse = {
   id: string;
-  lead_id: number;
+  entity_type: string;
+  entity_id: string;
   author_id: string | null;
   author_name: string | null;
   body: string;
@@ -925,10 +931,11 @@ export type LeadNoteResponse = {
   updated_at: string;
 };
 
-export type LeadTrackingResponse = {
-  lead_id: number;
+export type TrackingResponse = {
+  entity_type: string;
+  entity_id: string;
   next_action_text: string | null;
-  next_action_at: string | null;  // ISO datetime (UTC)
+  next_action_at: string | null;
   updated_by_id: string | null;
   updated_by_name: string | null;
   updated_at: string | null;
@@ -936,18 +943,21 @@ export type LeadTrackingResponse = {
 };
 
 export type MyNextActionItem = {
-  lead_id: number;
-  lead_name: string | null;
-  lead_company: string | null;
+  entity_type: string;
+  entity_id: string;
+  title: string;
+  subtitle: string | null;
+  stage: string | null;
   phone_number: string | null;
-  pipeline_stage: string;
   next_action_text: string | null;
-  next_action_at: string;  // ISO UTC
-  hours_until: number;  // negativo = vencida
+  next_action_at: string;
+  hours_until: number;
+  link: string;
 };
 
 export type TimelineEvent = {
-  kind: "note" | "stage_change" | "quotation_sent" | "lead_created" | "advisor_assigned";
+  kind: "note" | "stage_change" | "quotation_sent" | "lead_created" |
+        "service_order_status" | "rental_assignment" | "rental_maintenance" | "generic";
   created_at: string;
   author_id?: string | null;
   author_name?: string | null;
@@ -961,7 +971,12 @@ export type TimelineEvent = {
   quotation_number?: string | null;
   quotation_total?: number | null;
   quotation_currency?: string | null;
+  title?: string | null;
 };
+
+// Aliases legacy (para que archivos antiguos sigan compilando sin edit masivo)
+export type LeadNoteResponse = NoteResponse;
+export type LeadTrackingResponse = TrackingResponse;
 
 export type BotQuotationResponse = {
   id: number;
@@ -2416,6 +2431,25 @@ export const api = {
       },
     },
   },
+  traceability: {
+    notes: (entityType: TraceabilityEntityType, entityId: string | number) =>
+      request<NoteResponse[]>(`/traceability/${entityType}/${entityId}/notes`),
+    createNote: (entityType: TraceabilityEntityType, entityId: string | number, data: { body: string; is_pinned?: boolean }) =>
+      request<NoteResponse>(`/traceability/${entityType}/${entityId}/notes`, { method: "POST", body: JSON.stringify(data) }),
+    updateNote: (entityType: TraceabilityEntityType, entityId: string | number, noteId: string, data: { body?: string; is_pinned?: boolean }) =>
+      request<NoteResponse>(`/traceability/${entityType}/${entityId}/notes/${noteId}`, { method: "PATCH", body: JSON.stringify(data) }),
+    deleteNote: (entityType: TraceabilityEntityType, entityId: string | number, noteId: string) =>
+      request<void>(`/traceability/${entityType}/${entityId}/notes/${noteId}`, { method: "DELETE" }),
+    tracking: (entityType: TraceabilityEntityType, entityId: string | number) =>
+      request<TrackingResponse>(`/traceability/${entityType}/${entityId}/tracking`),
+    updateTracking: (entityType: TraceabilityEntityType, entityId: string | number, data: { next_action_text?: string | null; next_action_at?: string | null }) =>
+      request<TrackingResponse>(`/traceability/${entityType}/${entityId}/tracking`, { method: "PUT", body: JSON.stringify(data) }),
+    timeline: (entityType: TraceabilityEntityType, entityId: string | number) =>
+      request<TimelineEvent[]>(`/traceability/${entityType}/${entityId}/timeline`),
+    myNextActions: () =>
+      request<MyNextActionItem[]>(`/traceability/my-next-actions`),
+  },
+
   bot: {
     metrics: (params?: { date_from?: string; date_to?: string; quotation_type?: string; lead_type?: string }) => {
       const qs = new URLSearchParams();
@@ -2584,23 +2618,23 @@ export const api = {
       request<BotLeadResponse>(`/bot/leads/${leadId}`),
     leadStageHistory: (leadId: number) =>
       request<LeadStageHistoryResponse[]>(`/bot/leads/${leadId}/stage-history`),
-    // Trazabilidad: notas, proxima accion, timeline
+    // Shims legacy — delegan al namespace traceability con entity_type='bot_lead'
     leadNotes: (leadId: number) =>
-      request<LeadNoteResponse[]>(`/bot/leads/${leadId}/notes`),
+      request<NoteResponse[]>(`/traceability/bot_lead/${leadId}/notes`),
     createLeadNote: (leadId: number, data: { body: string; is_pinned?: boolean }) =>
-      request<LeadNoteResponse>(`/bot/leads/${leadId}/notes`, { method: "POST", body: JSON.stringify(data) }),
+      request<NoteResponse>(`/traceability/bot_lead/${leadId}/notes`, { method: "POST", body: JSON.stringify(data) }),
     updateLeadNote: (leadId: number, noteId: string, data: { body?: string; is_pinned?: boolean }) =>
-      request<LeadNoteResponse>(`/bot/leads/${leadId}/notes/${noteId}`, { method: "PATCH", body: JSON.stringify(data) }),
+      request<NoteResponse>(`/traceability/bot_lead/${leadId}/notes/${noteId}`, { method: "PATCH", body: JSON.stringify(data) }),
     deleteLeadNote: (leadId: number, noteId: string) =>
-      request<void>(`/bot/leads/${leadId}/notes/${noteId}`, { method: "DELETE" }),
+      request<void>(`/traceability/bot_lead/${leadId}/notes/${noteId}`, { method: "DELETE" }),
     leadTracking: (leadId: number) =>
-      request<LeadTrackingResponse>(`/bot/leads/${leadId}/tracking`),
+      request<TrackingResponse>(`/traceability/bot_lead/${leadId}/tracking`),
     updateLeadTracking: (leadId: number, data: { next_action_text?: string | null; next_action_at?: string | null }) =>
-      request<LeadTrackingResponse>(`/bot/leads/${leadId}/tracking`, { method: "PUT", body: JSON.stringify(data) }),
+      request<TrackingResponse>(`/traceability/bot_lead/${leadId}/tracking`, { method: "PUT", body: JSON.stringify(data) }),
     leadTimeline: (leadId: number) =>
-      request<TimelineEvent[]>(`/bot/leads/${leadId}/timeline`),
+      request<TimelineEvent[]>(`/traceability/bot_lead/${leadId}/timeline`),
     myNextActions: () =>
-      request<MyNextActionItem[]>(`/bot/my-next-actions`),
+      request<MyNextActionItem[]>(`/traceability/my-next-actions`),
     qualifyLead: (leadId: number, data: { num_machines?: number; payment_method?: string; role?: string; product_code?: string }) =>
       request<BotLeadResponse>(`/bot/leads/${leadId}/qualify`, { method: "POST", body: JSON.stringify(data) }),
     updateLeadChannel: (leadId: number, channel_id: number | null) =>

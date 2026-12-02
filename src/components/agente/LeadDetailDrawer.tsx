@@ -15,7 +15,7 @@ import {
 } from "../../services/api";
 import NuevaCotizacionDrawer from "./NuevaCotizacionDrawer";
 import Select from "../ui/Select";
-import LeadTraceabilityTab from "./LeadTraceabilityTab";
+import TraceabilityTab from "../traceability/TraceabilityTab";
 import { useAuth } from "../../hooks/useAuth";
 
 const CLIENT_ROLE_OPTIONS = [
@@ -736,8 +736,9 @@ export default function LeadDetailDrawer({ lead, onClose, onStageChanged }: Prop
 
             {/* ── Historial + Notas + Próxima acción ────────────────────────── */}
             <Section title="Trazabilidad">
-              <LeadTraceabilityTab
-                leadId={lead.id}
+              <TraceabilityTab
+                entityType="bot_lead"
+                entityId={lead.id}
                 currentUserId={currentUserId}
                 onChanged={onStageChanged}
               />
