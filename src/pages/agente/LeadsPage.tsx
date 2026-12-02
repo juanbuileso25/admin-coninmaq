@@ -4,6 +4,7 @@ import { Search, UserCheck, TrendingUp, Hammer, DollarSign, LayoutList, Kanban, 
 import StatCard from "../../components/StatCard";
 import KanbanBoard from "../../components/agente/KanbanBoard";
 import LeadDetailDrawer from "../../components/agente/LeadDetailDrawer";
+import MyNextActionsPanel from "../../components/agente/MyNextActionsPanel";
 import NuevoLeadModal from "../../components/comercial/NuevoLeadModal";
 import Select from "../../components/ui/Select";
 import DatePicker from "../../components/ui/DatePicker";
@@ -226,6 +227,9 @@ export default function LeadsPage() {
         onStageChanged={() => { loadPipeline(); setSelectedLead(null); }}
       />
       <div className="space-y-5">
+
+        {/* Mis próximas acciones */}
+        <MyNextActionsPanel />
 
         {/* Header */}
         <div className="flex flex-wrap items-start justify-between gap-3">
