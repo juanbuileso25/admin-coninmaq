@@ -52,6 +52,24 @@ function InfoRow({ label, value }: { label: string; value: React.ReactNode }) {
   );
 }
 
+function EditRow({ label, value, onChange, placeholder, type = "text" }: {
+  label: string; value: string; onChange: (v: string) => void;
+  placeholder?: string; type?: string;
+}) {
+  return (
+    <div className="flex items-center gap-3">
+      <span className="text-fg-5 text-xs w-28 shrink-0">{label}</span>
+      <input
+        type={type}
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        placeholder={placeholder}
+        className="flex-1 bg-surface-3 border border-border text-fg-2 text-xs px-2.5 py-1.5 outline-none focus:border-accent placeholder:text-fg-6"
+      />
+    </div>
+  );
+}
+
 function Section({ title, children, action }: { title: string; children: React.ReactNode; action?: React.ReactNode }) {
   return (
     <section>
@@ -97,6 +115,15 @@ export default function LeadDetailDrawer({ lead, onClose, onStageChanged }: Prop
   const [closeIsUsed, setCloseIsUsed]         = useState(false);
   const [savingClose, setSavingClose]         = useState(false);
 
+  // Edición de información de contacto
+  const [editingInfo, setEditingInfo]   = useState(false);
+  const [savingInfo, setSavingInfo]     = useState(false);
+  const [infoName, setInfoName]         = useState("");
+  const [infoEmail, setInfoEmail]       = useState("");
+  const [infoPhone, setInfoPhone]       = useState("");
+  const [infoCompany, setInfoCompany]   = useState("");
+  const [infoIndustry, setInfoIndustry] = useState("");
+
   const open = !!lead;
 
   useEffect(() => {
@@ -104,6 +131,7 @@ export default function LeadDetailDrawer({ lead, onClose, onStageChanged }: Prop
       setSelStage(""); setNote("");
       setQNumMachines(""); setQRole(""); setEditingScore(false);
       setCloseValueInput(""); setCloseIsUsed(false);
+      setEditingInfo(false);
       return;
     }
     setSelStage(lead.pipeline_stage);
@@ -112,7 +140,46 @@ export default function LeadDetailDrawer({ lead, onClose, onStageChanged }: Prop
     setEditingScore(false);
     setCloseValueInput(lead.close_value != null ? Number(lead.close_value).toLocaleString("es-CO") : "");
     setCloseIsUsed(!!lead.close_is_used);
+    // No resetear editingInfo al refrescar (si estaba editando y guardo, se cierra solo
+    // por handleSaveInfo). Si cambia el lead_id reseteamos.
+    setInfoName(lead.name ?? "");
+    setInfoEmail(lead.email ?? "");
+    setInfoPhone(lead.phone_number ?? "");
+    setInfoCompany(lead.company ?? "");
+    setInfoIndustry(lead.industry ?? "");
   }, [lead?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const handleSaveInfo = async () => {
+    if (!lead) return;
+    setSavingInfo(true);
+    try {
+      await api.bot.patchLeadInfo(lead.id, {
+        name:          infoName.trim() || null,
+        email:         infoEmail.trim() || null,
+        phone_number:  infoPhone.trim() || null,
+        company:       infoCompany.trim() || null,
+        industry:      infoIndustry.trim() || null,
+      });
+      toast.success("Información actualizada");
+      setEditingInfo(false);
+      onStageChanged();
+    } catch (e: unknown) {
+      const err = e as { detail?: string };
+      toast.error(err.detail ?? "No se pudo guardar la información");
+    } finally {
+      setSavingInfo(false);
+    }
+  };
+
+  const handleCancelInfo = () => {
+    if (!lead) return;
+    setInfoName(lead.name ?? "");
+    setInfoEmail(lead.email ?? "");
+    setInfoPhone(lead.phone_number ?? "");
+    setInfoCompany(lead.company ?? "");
+    setInfoIndustry(lead.industry ?? "");
+    setEditingInfo(false);
+  };
 
   if (!open) return null;
 
@@ -373,28 +440,68 @@ export default function LeadDetailDrawer({ lead, onClose, onStageChanged }: Prop
             )}
 
             {/* ── Información de contacto ──────────────────────────────────── */}
-            <Section title="Información de contacto">
-              <div className="space-y-2">
-                <InfoRow label="Nombre" value={lead.name} />
-                <InfoRow label="Email" value={
-                  lead.email ? (
-                    <a href={`mailto:${lead.email}`} className="text-accent hover:underline flex items-center gap-1">
-                      <Mail size={11} />{lead.email}
-                    </a>
-                  ) : null
-                } />
-                <InfoRow label="Teléfono" value={
-                  lead.phone_number ? (
-                    <span className="flex items-center gap-1"><Phone size={11} />{lead.phone_number}</span>
-                  ) : null
-                } />
-                <InfoRow label="Empresa" value={
-                  lead.company ? (
-                    <span className="flex items-center gap-1"><Building2 size={11} />{lead.company}</span>
-                  ) : null
-                } />
-                <InfoRow label="Industria" value={lead.industry} />
-              </div>
+            <Section
+              title="Información de contacto"
+              action={!editingInfo ? (
+                <button
+                  type="button"
+                  onClick={() => setEditingInfo(true)}
+                  className="text-accent hover:text-accent-light text-[11px] font-medium"
+                >
+                  Editar
+                </button>
+              ) : (
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={handleCancelInfo}
+                    disabled={savingInfo}
+                    className="text-fg-5 hover:text-fg-2 text-[11px] font-medium disabled:opacity-50"
+                  >
+                    Cancelar
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleSaveInfo}
+                    disabled={savingInfo}
+                    className="bg-accent hover:bg-accent-light text-zinc-900 text-[11px] font-semibold px-2 py-1 transition-colors disabled:opacity-50"
+                  >
+                    {savingInfo ? "Guardando..." : "Guardar"}
+                  </button>
+                </div>
+              )}
+            >
+              {editingInfo ? (
+                <div className="space-y-2">
+                  <EditRow label="Nombre" value={infoName} onChange={setInfoName} placeholder="Nombre completo" />
+                  <EditRow label="Email" value={infoEmail} onChange={setInfoEmail} placeholder="correo@dominio.com" type="email" />
+                  <EditRow label="Teléfono" value={infoPhone} onChange={setInfoPhone} placeholder="+57 300 000 0000" />
+                  <EditRow label="Empresa" value={infoCompany} onChange={setInfoCompany} placeholder="Nombre de la empresa" />
+                  <EditRow label="Industria" value={infoIndustry} onChange={setInfoIndustry} placeholder="Construcción, Minería..." />
+                </div>
+              ) : (
+                <div className="space-y-2">
+                  <InfoRow label="Nombre" value={lead.name} />
+                  <InfoRow label="Email" value={
+                    lead.email ? (
+                      <a href={`mailto:${lead.email}`} className="text-accent hover:underline flex items-center gap-1">
+                        <Mail size={11} />{lead.email}
+                      </a>
+                    ) : null
+                  } />
+                  <InfoRow label="Teléfono" value={
+                    lead.phone_number ? (
+                      <span className="flex items-center gap-1"><Phone size={11} />{lead.phone_number}</span>
+                    ) : null
+                  } />
+                  <InfoRow label="Empresa" value={
+                    lead.company ? (
+                      <span className="flex items-center gap-1"><Building2 size={11} />{lead.company}</span>
+                    ) : null
+                  } />
+                  <InfoRow label="Industria" value={lead.industry} />
+                </div>
+              )}
             </Section>
 
             {/* ── Interés comercial ────────────────────────────────────────── */}
