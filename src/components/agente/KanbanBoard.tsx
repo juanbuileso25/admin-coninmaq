@@ -43,14 +43,18 @@ function TraceabilityRow({ lead }: { lead: BotLeadResponse }) {
     lead.sla_status === "warning" ? "text-amber-300 bg-amber-500/10 border-amber-500/30" :
     "text-fg-5 bg-surface-4 border-border";
 
-  // Horas hasta la proxima accion (negativo = vencida)
+  // Horas hasta la proxima accion (negativo = vencida).
+  // Si es "todo el dia" (hora local 00:00) usamos fin del dia como punto de
+  // vencimiento para que no aparezca vencida al mediodia.
   let actionHours: number | null = null;
   let hasTime = false;
   if (lead.next_action_at) {
     const d = new Date(lead.next_action_at);
-    actionHours = Math.floor((d.getTime() - Date.now()) / 3600_000);
-    // Si la hora NO es 00:00 local, mostramos hora
     hasTime = d.getHours() !== 0 || d.getMinutes() !== 0;
+    const dueAt = hasTime
+      ? d.getTime()
+      : d.getTime() + 24 * 3600_000 - 1000;  // 23:59:59 del mismo dia local
+    actionHours = Math.floor((dueAt - Date.now()) / 3600_000);
   }
   const actionCls =
     actionHours == null ? "text-fg-5 bg-surface-4 border-border" :
