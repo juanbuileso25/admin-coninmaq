@@ -2435,6 +2435,18 @@ export const api = {
     },
     patchLeadStage: (leadId: number, data: { stage: string; close_result?: string | null; close_value?: number | null; close_is_used?: boolean | null; note?: string }) =>
       request<BotLeadResponse>(`/bot/leads/${leadId}/stage`, { method: "PATCH", body: JSON.stringify(data) }),
+    patchLeadInfo: (leadId: number, data: {
+      name?: string | null;
+      email?: string | null;
+      phone_number?: string | null;
+      company?: string | null;
+      industry?: string | null;
+      city?: string | null;
+      equipment_interest?: string | null;
+      budget_text?: string | null;
+      timeline?: string | null;
+    }) =>
+      request<BotLeadResponse>(`/bot/leads/${leadId}`, { method: "PATCH", body: JSON.stringify(data) }),
     deactivateLead: (leadId: number) =>
       request<void>(`/bot/leads/${leadId}`, { method: "DELETE" }),
     getLead: (leadId: number) =>
