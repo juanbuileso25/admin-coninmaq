@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import {
-  Pin, Pencil, Trash2, Loader2, MessageSquare, Target, Calendar,
-  FileText, ArrowRight, Clock,
+  Pin, Pencil, Trash2, Loader2, MessageSquare, Target,
+  FileText, ArrowRight, Clock, ChevronDown,
 } from "lucide-react";
 import { toast } from "sonner";
 import {
@@ -12,12 +12,64 @@ import {
   type PipelineStage,
   PIPELINE_STAGE_LABELS,
 } from "../../services/api";
+import DatePicker from "../ui/DatePicker";
 
 interface Props {
   leadId: number;
   currentUserId: string | null;
   onChanged?: () => void;
 }
+
+// Slots de hora habituales en horario comercial. Si necesitan precision
+// (ej. 10:17am) pueden escribir en el select o pedir que agreguemos mas.
+const TIME_SLOTS = [
+  "08:00", "08:30", "09:00", "09:30", "10:00", "10:30",
+  "11:00", "11:30", "12:00", "12:30", "13:00", "13:30",
+  "14:00", "14:30", "15:00", "15:30", "16:00", "16:30",
+  "17:00", "17:30", "18:00",
+];
+
+// Chips de atajos rapidos. compute() devuelve [date, time] para el estado.
+// time="" significa "todo el dia" (equivalente a 00:00 local).
+function pad(n: number): string { return String(n).padStart(2, "0"); }
+function toYmd(d: Date): string {
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+}
+const QUICK_CHIPS: { label: string; compute: () => [string, string] }[] = [
+  {
+    label: "Hoy 5pm",
+    compute: () => { const d = new Date(); return [toYmd(d), "17:00"]; },
+  },
+  {
+    label: "Mañana 9am",
+    compute: () => {
+      const d = new Date(); d.setDate(d.getDate() + 1);
+      return [toYmd(d), "09:00"];
+    },
+  },
+  {
+    label: "En 3 días",
+    compute: () => {
+      const d = new Date(); d.setDate(d.getDate() + 3);
+      return [toYmd(d), "09:00"];
+    },
+  },
+  {
+    label: "Próxima semana",
+    compute: () => {
+      const d = new Date(); d.setDate(d.getDate() + 7);
+      return [toYmd(d), "09:00"];
+    },
+  },
+  {
+    label: "En 2 semanas",
+    compute: () => {
+      const d = new Date(); d.setDate(d.getDate() + 14);
+      return [toYmd(d), ""];
+    },
+  },
+];
+
 
 function relativeTime(iso: string): string {
   const diff = Date.now() - new Date(iso).getTime();
@@ -43,9 +95,10 @@ export default function LeadTraceabilityTab({ leadId, currentUserId, onChanged }
   const [editingBody, setEditingBody] = useState("");
 
   const [actionText, setActionText] = useState("");
-  // Formato local datetime-local (ej: '2026-12-02T15:30'), sin zona. Al enviar
-  // lo convertimos a ISO UTC para que el backend lo guarde consistente.
-  const [actionAt, setActionAt] = useState("");
+  // Separo fecha y hora para mejor UX: DatePicker + Select de hora. Vacíos = no hay accion
+  // agendada. actionTime = "" significa "todo el día" (equivale a 00:00 local).
+  const [actionDate, setActionDate] = useState<string>("");  // "YYYY-MM-DD"
+  const [actionTime, setActionTime] = useState<string>("");  // "HH:mm" o ""
   const [savingAction, setSavingAction] = useState(false);
 
   async function loadAll() {
@@ -60,15 +113,17 @@ export default function LeadTraceabilityTab({ leadId, currentUserId, onChanged }
       setTracking(t);
       setTimeline(tl);
       setActionText(t.next_action_text ?? "");
-      // ISO UTC → formato datetime-local (YYYY-MM-DDTHH:mm en hora local)
+      // ISO UTC → fecha YYYY-MM-DD + hora HH:mm en hora local.
+      // Si la hora es 00:00 interpretamos "todo el día" (no muestra hora).
       if (t.next_action_at) {
         const d = new Date(t.next_action_at);
         const pad = (n: number) => String(n).padStart(2, "0");
-        setActionAt(
-          `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`
-        );
+        setActionDate(`${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`);
+        const isAllDay = d.getHours() === 0 && d.getMinutes() === 0;
+        setActionTime(isAllDay ? "" : `${pad(d.getHours())}:${pad(d.getMinutes())}`);
       } else {
-        setActionAt("");
+        setActionDate("");
+        setActionTime("");
       }
     } catch (e: unknown) {
       const err = e as { detail?: string };
@@ -137,9 +192,13 @@ export default function LeadTraceabilityTab({ leadId, currentUserId, onChanged }
   async function handleSaveAction() {
     setSavingAction(true);
     try {
-      // datetime-local (YYYY-MM-DDTHH:mm) → ISO UTC. new Date() ya interpreta
-      // el string en hora local del navegador, luego toISOString() lo pasa a UTC.
-      const isoUtc = actionAt ? new Date(actionAt).toISOString() : null;
+      // Combino fecha + hora local en un ISO UTC. Si no hay fecha, null.
+      // Si no hay hora, uso 00:00 (interpretado como "todo el día").
+      let isoUtc: string | null = null;
+      if (actionDate) {
+        const timePart = actionTime || "00:00";
+        isoUtc = new Date(`${actionDate}T${timePart}`).toISOString();
+      }
       await api.bot.updateLeadTracking(leadId, {
         next_action_text: actionText || null,
         next_action_at: isoUtc,
@@ -200,21 +259,53 @@ export default function LeadTraceabilityTab({ leadId, currentUserId, onChanged }
           placeholder="¿Qué hay que hacer con este lead?"
           className="w-full bg-surface-2 border border-border text-fg-2 text-xs px-2.5 py-2 outline-none focus:border-accent resize-none placeholder:text-fg-6"
         />
+        {/* Chips de atajos rapidos */}
+        <div className="flex flex-wrap gap-1.5">
+          {QUICK_CHIPS.map((chip) => {
+            const [d, t] = chip.compute();
+            const isActive = actionDate === d && (actionTime || "") === t;
+            return (
+              <button
+                key={chip.label}
+                type="button"
+                onClick={() => { setActionDate(d); setActionTime(t); }}
+                className={`px-2 py-1 text-[10px] font-medium border transition-all
+                  ${isActive
+                    ? "bg-accent/15 border-accent text-accent"
+                    : "bg-surface-2 border-border text-fg-4 hover:border-accent/40 hover:text-fg-2"}`}
+              >
+                {chip.label}
+              </button>
+            );
+          })}
+        </div>
+
+        {/* Fecha + hora */}
         <div className="flex items-center gap-2 flex-wrap">
-          <div className="flex-1 min-w-[200px] relative">
-            <Calendar size={12} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-fg-5 pointer-events-none" />
-            <input
-              type="datetime-local"
-              value={actionAt}
-              onChange={(e) => setActionAt(e.target.value)}
-              className="w-full bg-surface-2 border border-border text-fg-2 text-xs pl-7 pr-2 py-2 outline-none focus:border-accent"
-              title="Fecha y hora. Si solo te interesa el día, deja 00:00."
+          <div className="flex-1 min-w-[150px]">
+            <DatePicker
+              value={actionDate}
+              onChange={(v) => setActionDate(v ?? "")}
+              placeholder="Elegir fecha"
+              compact
             />
           </div>
-          {actionAt && (
+          <div className="relative">
+            <select
+              value={actionTime}
+              onChange={(e) => setActionTime(e.target.value)}
+              className="bg-surface-2 border border-border text-fg-2 text-xs pl-2.5 pr-7 py-2 outline-none focus:border-accent appearance-none cursor-pointer"
+              title="Hora (opcional). 'Todo el dia' si no eliges hora."
+            >
+              <option value="">Todo el día</option>
+              {TIME_SLOTS.map((t) => <option key={t} value={t}>{t}</option>)}
+            </select>
+            <ChevronDown size={11} className="absolute right-2 top-1/2 -translate-y-1/2 text-fg-5 pointer-events-none" />
+          </div>
+          {(actionDate || actionTime) && (
             <button
               type="button"
-              onClick={() => setActionAt("")}
+              onClick={() => { setActionDate(""); setActionTime(""); }}
               className="px-2 py-2 text-xs text-fg-5 hover:text-fg-2 transition-colors border border-border"
               title="Quitar fecha"
             >
@@ -225,7 +316,7 @@ export default function LeadTraceabilityTab({ leadId, currentUserId, onChanged }
             type="button"
             onClick={handleSaveAction}
             disabled={savingAction}
-            className="px-3 py-2 text-xs font-semibold bg-accent hover:bg-accent-light text-zinc-900 transition-all disabled:opacity-50"
+            className="ml-auto px-3 py-2 text-xs font-semibold bg-accent hover:bg-accent-light text-zinc-900 transition-all disabled:opacity-50"
           >
             {savingAction ? "..." : "Guardar"}
           </button>
