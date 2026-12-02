@@ -510,14 +510,23 @@ function KanbanCard({ lead, onMoveStage, onDragStart, onTouchOver, onClick, onDe
           </div>
         </div>
 
-        <div className="flex items-center gap-3 text-[11px] text-fg-5">
-          {lead.phone_number && (
-            <span className="flex items-center gap-1"><Phone size={10} />{lead.phone_number}</span>
-          )}
-          {lead.equipment_interest && (
-            <span className="flex items-center gap-1 truncate"><Briefcase size={10} />{lead.equipment_interest}</span>
-          )}
-        </div>
+        {(() => {
+          // Si el lead ya tiene cotizacion con preview de maquinas, no repetimos
+          // equipment_interest aqui arriba — ya aparece abajo con foto y codigo.
+          const hasQuotationPreview = (lead.latest_quotation?.machines_preview?.length ?? 0) > 0;
+          const showEquipment = !hasQuotationPreview && !!lead.equipment_interest;
+          if (!lead.phone_number && !showEquipment) return null;
+          return (
+            <div className="flex items-center gap-3 text-[11px] text-fg-5">
+              {lead.phone_number && (
+                <span className="flex items-center gap-1"><Phone size={10} />{lead.phone_number}</span>
+              )}
+              {showEquipment && (
+                <span className="flex items-center gap-1 truncate"><Briefcase size={10} />{lead.equipment_interest}</span>
+              )}
+            </div>
+          );
+        })()}
 
         {lead.latest_quotation && (() => {
           const q = lead.latest_quotation;
