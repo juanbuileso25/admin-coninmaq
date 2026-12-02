@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Target, Loader2, Building2, Phone, AlertTriangle, Calendar } from "lucide-react";
+import { Target, Loader2, Building2, Phone, AlertTriangle, Calendar, CheckCircle2 } from "lucide-react";
+import { toast } from "sonner";
 import { api, type MyNextActionItem } from "../../services/api";
 
 const STAGE_PILL: Record<string, string> = {
@@ -38,6 +39,7 @@ export default function MyNextActionsPanel() {
   const nav = useNavigate();
   const [items, setItems] = useState<MyNextActionItem[]>([]);
   const [loading, setLoading] = useState(true);
+  const [completingId, setCompletingId] = useState<number | null>(null);
   // Si da error (403, sin permiso, etc), ocultamos el panel entero
   const [hidden, setHidden] = useState(false);
 
@@ -54,6 +56,28 @@ export default function MyNextActionsPanel() {
   }
 
   useEffect(() => { load(); }, []);
+
+  async function handleComplete(item: MyNextActionItem, ev: React.MouseEvent) {
+    ev.stopPropagation();
+    setCompletingId(item.lead_id);
+    try {
+      // Deja nota automatica con el texto de la accion completada
+      const noteBody = `✓ Acción completada: ${item.next_action_text ?? "(sin descripción)"}`;
+      await api.bot.createLeadNote(item.lead_id, { body: noteBody });
+      // Limpia la proxima accion del lead
+      await api.bot.updateLeadTracking(item.lead_id, {
+        next_action_text: null,
+        next_action_at: null,
+      });
+      toast.success("Acción marcada como completada");
+      await load();
+    } catch (e: unknown) {
+      const err = e as { detail?: string };
+      toast.error(err.detail ?? "No se pudo completar la acción");
+    } finally {
+      setCompletingId(null);
+    }
+  }
 
   if (hidden) return null;
 
@@ -111,8 +135,8 @@ export default function MyNextActionsPanel() {
             return (
               <div
                 key={it.lead_id}
-                onClick={() => nav(`/agente/leads?open=${it.lead_id}`)}
-                className={`cursor-pointer border p-3 hover:border-accent/50 transition-colors ${borderCls}`}
+                onClick={() => nav(`/comercial/leads?open=${it.lead_id}`)}
+                className={`cursor-pointer border p-3 hover:border-accent/50 transition-colors group ${borderCls}`}
               >
                 <div className="flex items-start gap-2">
                   <div className="flex-1 min-w-0">
@@ -139,6 +163,22 @@ export default function MyNextActionsPanel() {
                       )}
                     </div>
                   </div>
+                  <button
+                    type="button"
+                    onClick={(e) => handleComplete(it, e)}
+                    disabled={completingId === it.lead_id}
+                    title="Marcar como completada"
+                    className="shrink-0 flex items-center gap-1 px-2 py-1 text-[11px] font-medium
+                               border border-emerald-500/30 text-emerald-300 bg-emerald-500/5
+                               hover:bg-emerald-500/15 hover:border-emerald-500/50
+                               transition-colors disabled:opacity-50"
+                  >
+                    {completingId === it.lead_id
+                      ? <Loader2 size={10} className="animate-spin" />
+                      : <CheckCircle2 size={10} />
+                    }
+                    Hecho
+                  </button>
                 </div>
               </div>
             );

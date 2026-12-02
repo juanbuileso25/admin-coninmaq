@@ -1,5 +1,5 @@
 import { useEffect, useState, useCallback } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { Search, UserCheck, TrendingUp, Hammer, DollarSign, LayoutList, Kanban, Star, CheckCircle2, Percent, UserPlus } from "lucide-react";
 import StatCard from "../../components/StatCard";
 import KanbanBoard from "../../components/agente/KanbanBoard";
@@ -144,6 +144,25 @@ export default function LeadsPage() {
   const [pipelineLoading, setPipelineLoading] = useState(false);
   const [kanbanSearch, setKanbanSearch]       = useState("");
   const [selectedLead, setSelectedLead]       = useState<BotLeadResponse | null>(null);
+  const [searchParams, setSearchParams]       = useSearchParams();
+
+  // Si viene ?open=ID (desde el panel 'Mis proximas acciones' u otro link),
+  // cargamos ese lead y abrimos el drawer automaticamente.
+  useEffect(() => {
+    const openId = searchParams.get("open");
+    if (!openId) return;
+    const id = Number(openId);
+    if (!Number.isFinite(id)) return;
+    api.bot.getLead(id)
+      .then((lead) => setSelectedLead(lead))
+      .catch(() => { /* lead no existe o sin permiso */ })
+      .finally(() => {
+        // Limpiar el query param para que no reabra si el user cierra el drawer
+        const next = new URLSearchParams(searchParams);
+        next.delete("open");
+        setSearchParams(next, { replace: true });
+      });
+  }, [searchParams, setSearchParams]);
 
   const PAGE_SIZE = 20;
 
