@@ -1,9 +1,10 @@
 import { useEffect, useState, useCallback } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { Search, UserCheck, TrendingUp, Hammer, DollarSign, LayoutList, Kanban, Star, CheckCircle2, Percent, UserPlus } from "lucide-react";
 import StatCard from "../../components/StatCard";
 import KanbanBoard from "../../components/agente/KanbanBoard";
 import LeadDetailDrawer from "../../components/agente/LeadDetailDrawer";
+import MyNextActionsPanel from "../../components/agente/MyNextActionsPanel";
 import NuevoLeadModal from "../../components/comercial/NuevoLeadModal";
 import Select from "../../components/ui/Select";
 import DatePicker from "../../components/ui/DatePicker";
@@ -143,6 +144,27 @@ export default function LeadsPage() {
   const [pipelineLoading, setPipelineLoading] = useState(false);
   const [kanbanSearch, setKanbanSearch]       = useState("");
   const [selectedLead, setSelectedLead]       = useState<BotLeadResponse | null>(null);
+  const [searchParams, setSearchParams]       = useSearchParams();
+  // Incrementar para forzar refresh del panel 'Mis proximas acciones'
+  const [actionsRefreshKey, setActionsRefreshKey] = useState(0);
+
+  // Si viene ?open=ID (desde el panel 'Mis proximas acciones' u otro link),
+  // cargamos ese lead y abrimos el drawer automaticamente.
+  useEffect(() => {
+    const openId = searchParams.get("open");
+    if (!openId) return;
+    const id = Number(openId);
+    if (!Number.isFinite(id)) return;
+    api.bot.getLead(id)
+      .then((lead) => setSelectedLead(lead))
+      .catch(() => { /* lead no existe o sin permiso */ })
+      .finally(() => {
+        // Limpiar el query param para que no reabra si el user cierra el drawer
+        const next = new URLSearchParams(searchParams);
+        next.delete("open");
+        setSearchParams(next, { replace: true });
+      });
+  }, [searchParams, setSearchParams]);
 
   const PAGE_SIZE = 20;
 
@@ -223,9 +245,24 @@ export default function LeadsPage() {
       <LeadDetailDrawer
         lead={selectedLead}
         onClose={() => setSelectedLead(null)}
-        onStageChanged={() => { loadPipeline(); setSelectedLead(null); }}
+        onStageChanged={() => {
+          loadPipeline();
+          // Refrescar el panel 'Mis proximas acciones' tambien (puede que
+          // acabaran de agendar/completar una accion).
+          setActionsRefreshKey((k) => k + 1);
+          // Refrescar el lead abierto en vez de cerrar el drawer, asi el user
+          // sigue viendo el detalle actualizado tras guardar acciones/notas/stage.
+          if (selectedLead) {
+            api.bot.getLead(selectedLead.id)
+              .then((fresh) => setSelectedLead(fresh))
+              .catch(() => { /* si falla, dejar el lead anterior */ });
+          }
+        }}
       />
       <div className="space-y-5">
+
+        {/* Mis próximas acciones */}
+        <MyNextActionsPanel refreshKey={actionsRefreshKey} entityType="bot_lead" />
 
         {/* Header */}
         <div className="flex flex-wrap items-start justify-between gap-3">
