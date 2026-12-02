@@ -262,7 +262,7 @@ export default function LeadsPage() {
       <div className="space-y-5">
 
         {/* Mis próximas acciones */}
-        <MyNextActionsPanel refreshKey={actionsRefreshKey} />
+        <MyNextActionsPanel refreshKey={actionsRefreshKey} entityType="bot_lead" />
 
         {/* Header */}
         <div className="flex flex-wrap items-start justify-between gap-3">

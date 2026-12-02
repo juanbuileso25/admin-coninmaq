@@ -2446,8 +2446,10 @@ export const api = {
       request<TrackingResponse>(`/traceability/${entityType}/${entityId}/tracking`, { method: "PUT", body: JSON.stringify(data) }),
     timeline: (entityType: TraceabilityEntityType, entityId: string | number) =>
       request<TimelineEvent[]>(`/traceability/${entityType}/${entityId}/timeline`),
-    myNextActions: () =>
-      request<MyNextActionItem[]>(`/traceability/my-next-actions`),
+    myNextActions: (entityType?: TraceabilityEntityType) =>
+      request<MyNextActionItem[]>(
+        `/traceability/my-next-actions${entityType ? `?entity_type=${entityType}` : ""}`,
+      ),
   },
 
   bot: {

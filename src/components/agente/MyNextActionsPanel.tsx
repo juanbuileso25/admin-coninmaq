@@ -55,9 +55,12 @@ function formatWhen(iso: string, hoursUntil: number): string {
 
 interface Props {
   refreshKey?: number;
+  // Si se pasa, el panel solo muestra acciones de ese tipo (ej. "bot_lead"
+  // en /comercial/leads). Sin prop = mixto (para el dashboard global).
+  entityType?: TraceabilityEntityType;
 }
 
-export default function MyNextActionsPanel({ refreshKey }: Props = {}) {
+export default function MyNextActionsPanel({ refreshKey, entityType }: Props = {}) {
   const nav = useNavigate();
   const [items, setItems] = useState<MyNextActionItem[]>([]);
   const [loading, setLoading] = useState(true);
@@ -67,7 +70,7 @@ export default function MyNextActionsPanel({ refreshKey }: Props = {}) {
   async function load() {
     setLoading(true);
     try {
-      const data = await api.traceability.myNextActions();
+      const data = await api.traceability.myNextActions(entityType);
       setItems(data);
     } catch {
       setHidden(true);
@@ -76,7 +79,7 @@ export default function MyNextActionsPanel({ refreshKey }: Props = {}) {
     }
   }
 
-  useEffect(() => { load(); /* eslint-disable-next-line */ }, [refreshKey]);
+  useEffect(() => { load(); /* eslint-disable-next-line */ }, [refreshKey, entityType]);
 
   async function handleComplete(item: MyNextActionItem, ev: React.MouseEvent) {
     ev.stopPropagation();
