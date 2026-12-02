@@ -35,7 +35,14 @@ function formatWhen(iso: string, hoursUntil: number): string {
   return `${relLabel} · ${absLabel}`;
 }
 
-export default function MyNextActionsPanel() {
+interface Props {
+  // Cuando cambia, el panel vuelve a cargar. Usar para que el panel
+  // se refresque cuando el padre sabe que hubo cambios (ej. guardar
+  // una proxima accion desde el drawer).
+  refreshKey?: number;
+}
+
+export default function MyNextActionsPanel({ refreshKey }: Props = {}) {
   const nav = useNavigate();
   const [items, setItems] = useState<MyNextActionItem[]>([]);
   const [loading, setLoading] = useState(true);
@@ -55,7 +62,7 @@ export default function MyNextActionsPanel() {
     }
   }
 
-  useEffect(() => { load(); }, []);
+  useEffect(() => { load(); /* eslint-disable-next-line */ }, [refreshKey]);
 
   async function handleComplete(item: MyNextActionItem, ev: React.MouseEvent) {
     ev.stopPropagation();
