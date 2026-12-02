@@ -243,7 +243,16 @@ export default function LeadsPage() {
       <LeadDetailDrawer
         lead={selectedLead}
         onClose={() => setSelectedLead(null)}
-        onStageChanged={() => { loadPipeline(); setSelectedLead(null); }}
+        onStageChanged={() => {
+          loadPipeline();
+          // Refrescar el lead abierto en vez de cerrar el drawer, asi el user
+          // sigue viendo el detalle actualizado tras guardar acciones/notas/stage.
+          if (selectedLead) {
+            api.bot.getLead(selectedLead.id)
+              .then((fresh) => setSelectedLead(fresh))
+              .catch(() => { /* si falla, dejar el lead anterior */ });
+          }
+        }}
       />
       <div className="space-y-5">
 
