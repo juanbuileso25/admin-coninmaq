@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import {
-  X, Phone, Mail, Building2, Briefcase, Clock, FileText, ChevronRight,
-  Download, ExternalLink, Plus, Loader2, MessageSquare, CheckCircle2,
+  X, Phone, Mail, Building2, Briefcase, FileText,
+  Download, ExternalLink, Plus, Loader2, CheckCircle2,
   Globe, Sparkles,
 } from "lucide-react";
 import { toast } from "sonner";
@@ -9,13 +9,14 @@ import {
   api,
   type BotLeadResponse,
   type LeadChannelResponse,
-  type LeadStageHistoryResponse,
   type PipelineStage,
   PIPELINE_STAGES,
   PIPELINE_STAGE_LABELS,
 } from "../../services/api";
 import NuevaCotizacionDrawer from "./NuevaCotizacionDrawer";
 import Select from "../ui/Select";
+import LeadTraceabilityTab from "./LeadTraceabilityTab";
+import { useAuth } from "../../hooks/useAuth";
 
 const CLIENT_ROLE_OPTIONS = [
   { value: "dueño",   label: "Dueño" },
@@ -33,16 +34,6 @@ const STAGE_COLORS: Record<PipelineStage, string> = {
   cerrado:              "bg-emerald-500/15 text-emerald-300 border-emerald-500/30",
   perdido:              "bg-red-500/15 text-red-300 border-red-500/30",
   referido:             "bg-pink-500/15 text-pink-300 border-pink-500/30",
-};
-
-const STAGE_DOT: Record<PipelineStage, string> = {
-  interesado:           "bg-slate-400",
-  contactado:           "bg-blue-400",
-  calificado:           "bg-violet-400",
-  cotizacion_propuesta: "bg-amber-400",
-  cerrado:              "bg-emerald-400",
-  perdido:              "bg-red-400",
-  referido:             "bg-pink-400",
 };
 
 const TIER_COLORS: Record<string, string> = {
@@ -80,8 +71,8 @@ interface Props {
 }
 
 export default function LeadDetailDrawer({ lead, onClose, onStageChanged }: Props) {
-  const [history, setHistory]         = useState<LeadStageHistoryResponse[]>([]);
-  const [historyLoading, setHL]       = useState(false);
+  const { user } = useAuth();
+  const currentUserId = user?.id ?? null;
   const [stageChanging, setSC]        = useState(false);
   const [selectedStage, setSelStage]  = useState<PipelineStage | "">("");
   const [note, setNote]               = useState("");
@@ -110,7 +101,7 @@ export default function LeadDetailDrawer({ lead, onClose, onStageChanged }: Prop
 
   useEffect(() => {
     if (!lead) {
-      setHistory([]); setSelStage(""); setNote("");
+      setSelStage(""); setNote("");
       setQNumMachines(""); setQRole(""); setEditingScore(false);
       setCloseValueInput(""); setCloseIsUsed(false);
       return;
@@ -121,11 +112,6 @@ export default function LeadDetailDrawer({ lead, onClose, onStageChanged }: Prop
     setEditingScore(false);
     setCloseValueInput(lead.close_value != null ? Number(lead.close_value).toLocaleString("es-CO") : "");
     setCloseIsUsed(!!lead.close_is_used);
-    setHL(true);
-    api.bot.leadStageHistory(lead.id)
-      .then(setHistory)
-      .catch(() => null)
-      .finally(() => setHL(false));
   }, [lead?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!open) return null;
@@ -141,8 +127,6 @@ export default function LeadDetailDrawer({ lead, onClose, onStageChanged }: Prop
       toast.success(`Etapa actualizada a "${PIPELINE_STAGE_LABELS[selectedStage]}"`);
       setNote("");
       onStageChanged();
-      // Reload history
-      api.bot.leadStageHistory(lead.id).then(setHistory).catch(() => null);
     } catch {
       toast.error("No se pudo actualizar la etapa");
     } finally {
@@ -643,56 +627,13 @@ export default function LeadDetailDrawer({ lead, onClose, onStageChanged }: Prop
               </button>
             </Section>
 
-            {/* ── Historial de etapas ──────────────────────────────────────── */}
-            <Section title="Historial de etapas">
-              {historyLoading ? (
-                <div className="flex items-center gap-2 text-fg-5 text-xs py-4">
-                  <Loader2 size={13} className="animate-spin" /> Cargando historial...
-                </div>
-              ) : history.length === 0 ? (
-                <div className="text-fg-6 text-xs py-2">Sin cambios de etapa registrados</div>
-              ) : (
-                <div className="relative pl-5">
-                  {/* vertical line */}
-                  <div className="absolute left-1.5 top-0 bottom-0 w-px bg-border" />
-                  <div className="space-y-4">
-                    {history.map((h, idx) => {
-                      const toStage = h.to_stage as PipelineStage;
-                      return (
-                        <div key={h.id} className="relative flex gap-3">
-                          {/* dot */}
-                          <div className={`absolute -left-[15px] w-2.5 h-2.5 rounded-full border-2 border-surface-2 shrink-0 mt-0.5 ${STAGE_DOT[toStage] ?? "bg-fg-6"}`} />
-                          <div className="flex-1 min-w-0">
-                            <div className="flex items-center gap-2 flex-wrap">
-                              {h.from_stage && idx > 0 && (
-                                <>
-                                  <span className="text-fg-5 text-xs">{PIPELINE_STAGE_LABELS[h.from_stage as PipelineStage] ?? h.from_stage}</span>
-                                  <ChevronRight size={11} className="text-fg-6" />
-                                </>
-                              )}
-                              <span className={`px-1.5 py-0.5 text-[10px] font-medium border rounded-sm ${STAGE_COLORS[toStage] ?? ""}`}>
-                                {PIPELINE_STAGE_LABELS[toStage] ?? h.to_stage}
-                              </span>
-                            </div>
-                            <div className="flex items-center gap-2 mt-0.5 text-[11px] text-fg-6">
-                              <Clock size={10} />
-                              <span>{new Date(h.created_at).toLocaleString("es-CO", { dateStyle: "short", timeStyle: "short" })}</span>
-                              <span>·</span>
-                              <span>{h.changed_by === "bot" ? "Bot" : "Admin"}</span>
-                            </div>
-                            {h.note && (
-                              <div className="mt-1 flex items-start gap-1 text-fg-4 text-xs">
-                                <MessageSquare size={10} className="mt-0.5 shrink-0" />
-                                <span>{h.note}</span>
-                              </div>
-                            )}
-                          </div>
-                        </div>
-                      );
-                    })}
-                  </div>
-                </div>
-              )}
+            {/* ── Historial + Notas + Próxima acción ────────────────────────── */}
+            <Section title="Trazabilidad">
+              <LeadTraceabilityTab
+                leadId={lead.id}
+                currentUserId={currentUserId}
+                onChanged={onStageChanged}
+              />
             </Section>
 
             {/* ── Sesión del bot ───────────────────────────────────────────── */}
