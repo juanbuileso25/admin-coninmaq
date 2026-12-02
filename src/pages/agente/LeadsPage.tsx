@@ -145,6 +145,8 @@ export default function LeadsPage() {
   const [kanbanSearch, setKanbanSearch]       = useState("");
   const [selectedLead, setSelectedLead]       = useState<BotLeadResponse | null>(null);
   const [searchParams, setSearchParams]       = useSearchParams();
+  // Incrementar para forzar refresh del panel 'Mis proximas acciones'
+  const [actionsRefreshKey, setActionsRefreshKey] = useState(0);
 
   // Si viene ?open=ID (desde el panel 'Mis proximas acciones' u otro link),
   // cargamos ese lead y abrimos el drawer automaticamente.
@@ -245,6 +247,9 @@ export default function LeadsPage() {
         onClose={() => setSelectedLead(null)}
         onStageChanged={() => {
           loadPipeline();
+          // Refrescar el panel 'Mis proximas acciones' tambien (puede que
+          // acabaran de agendar/completar una accion).
+          setActionsRefreshKey((k) => k + 1);
           // Refrescar el lead abierto en vez de cerrar el drawer, asi el user
           // sigue viendo el detalle actualizado tras guardar acciones/notas/stage.
           if (selectedLead) {
@@ -257,7 +262,7 @@ export default function LeadsPage() {
       <div className="space-y-5">
 
         {/* Mis próximas acciones */}
-        <MyNextActionsPanel />
+        <MyNextActionsPanel refreshKey={actionsRefreshKey} />
 
         {/* Header */}
         <div className="flex flex-wrap items-start justify-between gap-3">
