@@ -80,6 +80,9 @@ export default function MyNextActionsPanel() {
   }
 
   if (hidden) return null;
+  // Sin cargar aun: nada. Cargado y vacio: ocultar panel entero.
+  if (loading) return null;
+  if (items.length === 0) return null;
 
   const overdue = items.filter(i => i.hours_until < 0);
   const today = items.filter(i => i.hours_until >= 0 && i.hours_until < 24);
@@ -111,18 +114,7 @@ export default function MyNextActionsPanel() {
         )}
       </div>
 
-      {loading ? (
-        <div className="flex items-center gap-2 text-fg-5 text-xs py-6 justify-center">
-          <Loader2 size={13} className="animate-spin" /> Cargando...
-        </div>
-      ) : items.length === 0 ? (
-        <div className="flex flex-col items-center gap-2 py-8 text-fg-5 text-xs">
-          <Target size={24} className="text-fg-6" />
-          <span>No tienes próximas acciones registradas</span>
-          <span className="text-fg-6">Agenda una desde el detalle de un lead.</span>
-        </div>
-      ) : (
-        <div className="space-y-2 max-h-[400px] overflow-y-auto pr-1">
+      <div className="space-y-2 max-h-[400px] overflow-y-auto pr-1">
           {items.map((it) => {
             const title = it.lead_company || it.lead_name || `Lead #${it.lead_id}`;
             const sub = it.lead_company ? it.lead_name : null;
@@ -184,7 +176,6 @@ export default function MyNextActionsPanel() {
             );
           })}
         </div>
-      )}
     </div>
   );
 }
