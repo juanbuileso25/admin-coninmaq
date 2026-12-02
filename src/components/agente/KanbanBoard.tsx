@@ -34,7 +34,7 @@ function isRealCompany(value: string | null | undefined): value is string {
 
 function TraceabilityRow({ lead }: { lead: BotLeadResponse }) {
   const hasSla = typeof lead.days_in_stage === "number" && lead.sla_status;
-  const hasNextAction = !!(lead.next_action_text || lead.next_action_date);
+  const hasNextAction = !!(lead.next_action_text || lead.next_action_at);
   const notesCount = lead.notes_count ?? 0;
   if (!hasSla && !hasNextAction && notesCount === 0) return null;
 
@@ -43,22 +43,44 @@ function TraceabilityRow({ lead }: { lead: BotLeadResponse }) {
     lead.sla_status === "warning" ? "text-amber-300 bg-amber-500/10 border-amber-500/30" :
     "text-fg-5 bg-surface-4 border-border";
 
-  let actionDays: number | null = null;
-  if (lead.next_action_date) {
-    const diff = Math.floor((new Date(lead.next_action_date).getTime() - Date.now()) / 86400000);
-    actionDays = diff;
+  // Horas hasta la proxima accion (negativo = vencida)
+  let actionHours: number | null = null;
+  let hasTime = false;
+  if (lead.next_action_at) {
+    const d = new Date(lead.next_action_at);
+    actionHours = Math.floor((d.getTime() - Date.now()) / 3600_000);
+    // Si la hora NO es 00:00 local, mostramos hora
+    hasTime = d.getHours() !== 0 || d.getMinutes() !== 0;
   }
   const actionCls =
-    actionDays == null ? "text-fg-5 bg-surface-4 border-border" :
-    actionDays < 0 ? "text-red-300 bg-red-500/10 border-red-500/30" :
-    actionDays <= 3 ? "text-amber-300 bg-amber-500/10 border-amber-500/30" :
+    actionHours == null ? "text-fg-5 bg-surface-4 border-border" :
+    actionHours < 0 ? "text-red-300 bg-red-500/10 border-red-500/30" :
+    actionHours <= 72 ? "text-amber-300 bg-amber-500/10 border-amber-500/30" :
     "text-fg-5 bg-surface-4 border-border";
-  const actionLabel =
-    lead.next_action_text?.slice(0, 32) ||
-    (actionDays == null ? null :
-      actionDays < 0 ? `Vencida ${Math.abs(actionDays)}d` :
-      actionDays === 0 ? "Hoy" :
-      `En ${actionDays}d`);
+  const fmtH = (h: number) => h < 24 ? `${h}h` : `${Math.floor(h / 24)}d`;
+  const dateBadge =
+    actionHours == null ? null :
+    actionHours < 0 ? `Vencida ${fmtH(Math.abs(actionHours))}` :
+    actionHours === 0 ? "Ahora" :
+    actionHours <= 24 ? `En ${fmtH(actionHours)}` :
+    `En ${fmtH(actionHours)}`;
+  // Prefiere mostrar el texto corto de la accion; si no hay texto, muestra el tiempo relativo
+  const actionLabel = lead.next_action_text
+    ? lead.next_action_text.slice(0, 32)
+    : dateBadge;
+  // Tooltip con texto completo + fecha absoluta si existe
+  const tooltipParts: string[] = [];
+  if (lead.next_action_text) tooltipParts.push(lead.next_action_text);
+  if (lead.next_action_at) {
+    const d = new Date(lead.next_action_at);
+    tooltipParts.push(
+      d.toLocaleString("es-CO", {
+        dateStyle: "short",
+        ...(hasTime ? { timeStyle: "short" } : {}),
+      })
+    );
+  }
+  const actionTooltip = tooltipParts.join(" · ");
 
   return (
     <div className="flex flex-wrap items-center gap-1.5">
@@ -70,7 +92,7 @@ function TraceabilityRow({ lead }: { lead: BotLeadResponse }) {
       )}
       {hasNextAction && actionLabel && (
         <span className={`px-1.5 py-0.5 text-[10px] font-medium border truncate max-w-[160px] ${actionCls}`}
-              title={lead.next_action_text ?? undefined}>
+              title={actionTooltip || undefined}>
           <Target size={8} className="inline mr-0.5" />{actionLabel}
         </span>
       )}
