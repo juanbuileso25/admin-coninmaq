@@ -774,6 +774,51 @@ export type BotLeadResponse = {
   created_at: string;
   score?: LeadScoreResponse | null;
   latest_quotation?: BotQuotationSummary | null;
+  // Trazabilidad
+  days_in_stage?: number | null;
+  sla_status?: "ok" | "warning" | "overdue" | null;
+  sla_threshold_days?: number | null;
+  next_action_text?: string | null;
+  next_action_date?: string | null;
+  notes_count?: number | null;
+};
+
+export type LeadNoteResponse = {
+  id: string;
+  lead_id: number;
+  author_id: string | null;
+  author_name: string | null;
+  body: string;
+  is_pinned: boolean;
+  created_at: string;
+  updated_at: string;
+};
+
+export type LeadTrackingResponse = {
+  lead_id: number;
+  next_action_text: string | null;
+  next_action_date: string | null;
+  updated_by_id: string | null;
+  updated_by_name: string | null;
+  updated_at: string | null;
+  days_until_action: number | null;
+};
+
+export type TimelineEvent = {
+  kind: "note" | "stage_change" | "quotation_sent" | "lead_created" | "advisor_assigned";
+  created_at: string;
+  author_id?: string | null;
+  author_name?: string | null;
+  note_id?: string | null;
+  body?: string | null;
+  is_pinned?: boolean | null;
+  from_stage?: string | null;
+  to_stage?: string | null;
+  stage_note?: string | null;
+  quotation_id?: number | null;
+  quotation_number?: string | null;
+  quotation_total?: number | null;
+  quotation_currency?: string | null;
 };
 
 export type BotQuotationResponse = {
@@ -2385,6 +2430,21 @@ export const api = {
       request<BotLeadResponse>(`/bot/leads/${leadId}`),
     leadStageHistory: (leadId: number) =>
       request<LeadStageHistoryResponse[]>(`/bot/leads/${leadId}/stage-history`),
+    // Trazabilidad: notas, proxima accion, timeline
+    leadNotes: (leadId: number) =>
+      request<LeadNoteResponse[]>(`/bot/leads/${leadId}/notes`),
+    createLeadNote: (leadId: number, data: { body: string; is_pinned?: boolean }) =>
+      request<LeadNoteResponse>(`/bot/leads/${leadId}/notes`, { method: "POST", body: JSON.stringify(data) }),
+    updateLeadNote: (leadId: number, noteId: string, data: { body?: string; is_pinned?: boolean }) =>
+      request<LeadNoteResponse>(`/bot/leads/${leadId}/notes/${noteId}`, { method: "PATCH", body: JSON.stringify(data) }),
+    deleteLeadNote: (leadId: number, noteId: string) =>
+      request<void>(`/bot/leads/${leadId}/notes/${noteId}`, { method: "DELETE" }),
+    leadTracking: (leadId: number) =>
+      request<LeadTrackingResponse>(`/bot/leads/${leadId}/tracking`),
+    updateLeadTracking: (leadId: number, data: { next_action_text?: string | null; next_action_date?: string | null }) =>
+      request<LeadTrackingResponse>(`/bot/leads/${leadId}/tracking`, { method: "PUT", body: JSON.stringify(data) }),
+    leadTimeline: (leadId: number) =>
+      request<TimelineEvent[]>(`/bot/leads/${leadId}/timeline`),
     qualifyLead: (leadId: number, data: { num_machines?: number; payment_method?: string; role?: string; product_code?: string }) =>
       request<BotLeadResponse>(`/bot/leads/${leadId}/qualify`, { method: "POST", body: JSON.stringify(data) }),
     updateLeadChannel: (leadId: number, channel_id: number | null) =>

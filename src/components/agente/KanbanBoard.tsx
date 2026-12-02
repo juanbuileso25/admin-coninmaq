@@ -1,6 +1,6 @@
 import { useRef, useState, useEffect, useCallback } from "react";
 import { toast } from "sonner";
-import { Clock, Building2, Phone, Briefcase, FileText, GripVertical, ChevronDown, Globe, Trash2, AlertTriangle, CheckCircle2, DollarSign } from "lucide-react";
+import { Clock, Building2, Phone, Briefcase, FileText, GripVertical, ChevronDown, Globe, Trash2, AlertTriangle, CheckCircle2, DollarSign, MessageSquare, Target } from "lucide-react";
 import {
   api,
   type BotLeadResponse,
@@ -31,6 +31,59 @@ function isRealCompany(value: string | null | undefined): value is string {
   if (norm === "n/a" || norm === "na" || norm === "-") return false;
   return true;
 }
+
+function TraceabilityRow({ lead }: { lead: BotLeadResponse }) {
+  const hasSla = typeof lead.days_in_stage === "number" && lead.sla_status;
+  const hasNextAction = !!(lead.next_action_text || lead.next_action_date);
+  const notesCount = lead.notes_count ?? 0;
+  if (!hasSla && !hasNextAction && notesCount === 0) return null;
+
+  const slaCls =
+    lead.sla_status === "overdue" ? "text-red-300 bg-red-500/10 border-red-500/30" :
+    lead.sla_status === "warning" ? "text-amber-300 bg-amber-500/10 border-amber-500/30" :
+    "text-fg-5 bg-surface-4 border-border";
+
+  let actionDays: number | null = null;
+  if (lead.next_action_date) {
+    const diff = Math.floor((new Date(lead.next_action_date).getTime() - Date.now()) / 86400000);
+    actionDays = diff;
+  }
+  const actionCls =
+    actionDays == null ? "text-fg-5 bg-surface-4 border-border" :
+    actionDays < 0 ? "text-red-300 bg-red-500/10 border-red-500/30" :
+    actionDays <= 3 ? "text-amber-300 bg-amber-500/10 border-amber-500/30" :
+    "text-fg-5 bg-surface-4 border-border";
+  const actionLabel =
+    lead.next_action_text?.slice(0, 32) ||
+    (actionDays == null ? null :
+      actionDays < 0 ? `Vencida ${Math.abs(actionDays)}d` :
+      actionDays === 0 ? "Hoy" :
+      `En ${actionDays}d`);
+
+  return (
+    <div className="flex flex-wrap items-center gap-1.5">
+      {hasSla && (
+        <span className={`px-1.5 py-0.5 text-[10px] font-medium border ${slaCls}`}
+              title={`${lead.days_in_stage} día${lead.days_in_stage === 1 ? "" : "s"} en esta etapa`}>
+          <Clock size={8} className="inline mr-0.5" />{lead.days_in_stage}d
+        </span>
+      )}
+      {hasNextAction && actionLabel && (
+        <span className={`px-1.5 py-0.5 text-[10px] font-medium border truncate max-w-[160px] ${actionCls}`}
+              title={lead.next_action_text ?? undefined}>
+          <Target size={8} className="inline mr-0.5" />{actionLabel}
+        </span>
+      )}
+      {notesCount > 0 && (
+        <span className="px-1.5 py-0.5 text-[10px] font-medium border bg-surface-4 text-fg-5 border-border"
+              title={`${notesCount} nota${notesCount === 1 ? "" : "s"}`}>
+          <MessageSquare size={8} className="inline mr-0.5" />{notesCount}
+        </span>
+      )}
+    </div>
+  );
+}
+
 
 function timeAgo(dateStr: string): string {
   const diff = Date.now() - new Date(dateStr).getTime();
@@ -517,6 +570,9 @@ function KanbanCard({ lead, onMoveStage, onDragStart, onTouchOver, onClick, onDe
             </div>
           );
         })()}
+
+        {/* ── Trazabilidad: SLA + proxima accion + notas ────────────────── */}
+        <TraceabilityRow lead={lead} />
 
         <div className="flex items-center justify-between">
           <span className="flex items-center gap-1.5 text-[11px] text-fg-6">
