@@ -33,15 +33,9 @@ function isRealCompany(value: string | null | undefined): value is string {
 }
 
 function TraceabilityRow({ lead }: { lead: BotLeadResponse }) {
-  const hasSla = typeof lead.days_in_stage === "number" && lead.sla_status;
   const hasNextAction = !!(lead.next_action_text || lead.next_action_at);
   const notesCount = lead.notes_count ?? 0;
-  if (!hasSla && !hasNextAction && notesCount === 0) return null;
-
-  const slaCls =
-    lead.sla_status === "overdue" ? "text-red-300 bg-red-500/10 border-red-500/30" :
-    lead.sla_status === "warning" ? "text-amber-300 bg-amber-500/10 border-amber-500/30" :
-    "text-fg-5 bg-surface-4 border-border";
+  if (!hasNextAction && notesCount === 0) return null;
 
   // Horas hasta la proxima accion (negativo = vencida).
   // Si es "todo el dia" (hora local 00:00) usamos fin del dia como punto de
@@ -88,12 +82,6 @@ function TraceabilityRow({ lead }: { lead: BotLeadResponse }) {
 
   return (
     <div className="flex flex-wrap items-center gap-1.5">
-      {hasSla && (
-        <span className={`px-1.5 py-0.5 text-[10px] font-medium border ${slaCls}`}
-              title={`${lead.days_in_stage} día${lead.days_in_stage === 1 ? "" : "s"} en esta etapa`}>
-          <Clock size={8} className="inline mr-0.5" />{lead.days_in_stage}d
-        </span>
-      )}
       {hasNextAction && actionLabel && (
         <span className={`px-1.5 py-0.5 text-[10px] font-medium border truncate max-w-[160px] ${actionCls}`}
               title={actionTooltip || undefined}>
