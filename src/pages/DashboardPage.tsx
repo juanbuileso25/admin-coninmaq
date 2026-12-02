@@ -15,6 +15,7 @@ import DashboardPrincipalTab   from "../components/comercial/dashboard/Dashboard
 import DashboardCanalesTab     from "../components/comercial/dashboard/DashboardCanalesTab";
 import DashboardCiudadesTab    from "../components/comercial/dashboard/DashboardCiudadesTab";
 import DashboardVendedoresTab  from "../components/comercial/dashboard/DashboardVendedoresTab";
+import MyNextActionsPanel      from "../components/agente/MyNextActionsPanel";
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
@@ -192,6 +193,11 @@ export default function DashboardPage() {
           <div className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
           <span className="text-fg-4 text-xs">Sistema activo</span>
         </div>
+      </div>
+
+      {/* Mis próximas acciones */}
+      <div className="animate-fade-up" style={{ animationDelay: "30ms", animationFillMode: "both" }}>
+        <MyNextActionsPanel />
       </div>
 
       {/* Tabs */}

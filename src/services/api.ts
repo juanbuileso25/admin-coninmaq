@@ -804,6 +804,17 @@ export type LeadTrackingResponse = {
   hours_until_action: number | null;
 };
 
+export type MyNextActionItem = {
+  lead_id: number;
+  lead_name: string | null;
+  lead_company: string | null;
+  phone_number: string | null;
+  pipeline_stage: string;
+  next_action_text: string | null;
+  next_action_at: string;  // ISO UTC
+  hours_until: number;  // negativo = vencida
+};
+
 export type TimelineEvent = {
   kind: "note" | "stage_change" | "quotation_sent" | "lead_created" | "advisor_assigned";
   created_at: string;
@@ -2445,6 +2456,8 @@ export const api = {
       request<LeadTrackingResponse>(`/bot/leads/${leadId}/tracking`, { method: "PUT", body: JSON.stringify(data) }),
     leadTimeline: (leadId: number) =>
       request<TimelineEvent[]>(`/bot/leads/${leadId}/timeline`),
+    myNextActions: () =>
+      request<MyNextActionItem[]>(`/bot/my-next-actions`),
     qualifyLead: (leadId: number, data: { num_machines?: number; payment_method?: string; role?: string; product_code?: string }) =>
       request<BotLeadResponse>(`/bot/leads/${leadId}/qualify`, { method: "POST", body: JSON.stringify(data) }),
     updateLeadChannel: (leadId: number, channel_id: number | null) =>
