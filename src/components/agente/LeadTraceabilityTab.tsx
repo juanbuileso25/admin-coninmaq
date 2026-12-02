@@ -43,7 +43,9 @@ export default function LeadTraceabilityTab({ leadId, currentUserId, onChanged }
   const [editingBody, setEditingBody] = useState("");
 
   const [actionText, setActionText] = useState("");
-  const [actionDate, setActionDate] = useState("");
+  // Formato local datetime-local (ej: '2026-12-02T15:30'), sin zona. Al enviar
+  // lo convertimos a ISO UTC para que el backend lo guarde consistente.
+  const [actionAt, setActionAt] = useState("");
   const [savingAction, setSavingAction] = useState(false);
 
   async function loadAll() {
@@ -58,7 +60,16 @@ export default function LeadTraceabilityTab({ leadId, currentUserId, onChanged }
       setTracking(t);
       setTimeline(tl);
       setActionText(t.next_action_text ?? "");
-      setActionDate(t.next_action_date ?? "");
+      // ISO UTC → formato datetime-local (YYYY-MM-DDTHH:mm en hora local)
+      if (t.next_action_at) {
+        const d = new Date(t.next_action_at);
+        const pad = (n: number) => String(n).padStart(2, "0");
+        setActionAt(
+          `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`
+        );
+      } else {
+        setActionAt("");
+      }
     } catch (e: unknown) {
       const err = e as { detail?: string };
       toast.error(err.detail ?? "Error al cargar historial");
@@ -126,9 +137,12 @@ export default function LeadTraceabilityTab({ leadId, currentUserId, onChanged }
   async function handleSaveAction() {
     setSavingAction(true);
     try {
+      // datetime-local (YYYY-MM-DDTHH:mm) → ISO UTC. new Date() ya interpreta
+      // el string en hora local del navegador, luego toISOString() lo pasa a UTC.
+      const isoUtc = actionAt ? new Date(actionAt).toISOString() : null;
       await api.bot.updateLeadTracking(leadId, {
         next_action_text: actionText || null,
-        next_action_date: actionDate || null,
+        next_action_at: isoUtc,
       });
       await loadAll();
       onChanged?.();
@@ -141,13 +155,21 @@ export default function LeadTraceabilityTab({ leadId, currentUserId, onChanged }
     }
   }
 
-  const actionDue = tracking?.days_until_action;
-  const actionBadge =
-    actionDue == null ? null :
-    actionDue < 0 ? { text: `Vencida hace ${Math.abs(actionDue)}d`, cls: "text-red-300 bg-red-500/10 border-red-500/30" } :
-    actionDue === 0 ? { text: "Vence hoy", cls: "text-amber-300 bg-amber-500/10 border-amber-500/30" } :
-    actionDue <= 3 ? { text: `En ${actionDue}d`, cls: "text-amber-300 bg-amber-500/10 border-amber-500/30" } :
-    { text: `En ${actionDue}d`, cls: "text-fg-4 bg-surface-3 border-border" };
+  // Badge según cuántas horas faltan (positivo) o pasaron (negativo)
+  const hoursLeft = tracking?.hours_until_action;
+  const actionBadge = (() => {
+    if (hoursLeft == null) return null;
+    const abs = Math.abs(hoursLeft);
+    const fmt = (h: number) =>
+      h < 24 ? `${h}h` : `${Math.floor(h / 24)}d`;
+    if (hoursLeft < 0)
+      return { text: `Vencida hace ${fmt(abs)}`, cls: "text-red-300 bg-red-500/10 border-red-500/30" };
+    if (hoursLeft <= 24)
+      return { text: `En ${fmt(hoursLeft)}`, cls: "text-amber-300 bg-amber-500/10 border-amber-500/30" };
+    if (hoursLeft <= 72)
+      return { text: `En ${fmt(hoursLeft)}`, cls: "text-amber-300 bg-amber-500/10 border-amber-500/30" };
+    return { text: `En ${fmt(hoursLeft)}`, cls: "text-fg-4 bg-surface-3 border-border" };
+  })();
 
   if (loading) {
     return (
@@ -178,16 +200,27 @@ export default function LeadTraceabilityTab({ leadId, currentUserId, onChanged }
           placeholder="¿Qué hay que hacer con este lead?"
           className="w-full bg-surface-2 border border-border text-fg-2 text-xs px-2.5 py-2 outline-none focus:border-accent resize-none placeholder:text-fg-6"
         />
-        <div className="flex items-center gap-2">
-          <div className="flex-1 relative">
+        <div className="flex items-center gap-2 flex-wrap">
+          <div className="flex-1 min-w-[200px] relative">
             <Calendar size={12} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-fg-5 pointer-events-none" />
             <input
-              type="date"
-              value={actionDate}
-              onChange={(e) => setActionDate(e.target.value)}
+              type="datetime-local"
+              value={actionAt}
+              onChange={(e) => setActionAt(e.target.value)}
               className="w-full bg-surface-2 border border-border text-fg-2 text-xs pl-7 pr-2 py-2 outline-none focus:border-accent"
+              title="Fecha y hora. Si solo te interesa el día, deja 00:00."
             />
           </div>
+          {actionAt && (
+            <button
+              type="button"
+              onClick={() => setActionAt("")}
+              className="px-2 py-2 text-xs text-fg-5 hover:text-fg-2 transition-colors border border-border"
+              title="Quitar fecha"
+            >
+              ✕
+            </button>
+          )}
           <button
             type="button"
             onClick={handleSaveAction}
@@ -332,6 +365,26 @@ export default function LeadTraceabilityTab({ leadId, currentUserId, onChanged }
   );
 }
 
+const STAGE_PILL: Record<PipelineStage, string> = {
+  interesado:           "bg-slate-500/15 text-slate-300 border-slate-500/30",
+  contactado:           "bg-blue-500/15 text-blue-300 border-blue-500/30",
+  calificado:           "bg-violet-500/15 text-violet-300 border-violet-500/30",
+  cotizacion_propuesta: "bg-amber-500/15 text-amber-300 border-amber-500/30",
+  cerrado:              "bg-emerald-500/15 text-emerald-300 border-emerald-500/30",
+  perdido:              "bg-red-500/15 text-red-300 border-red-500/30",
+  referido:             "bg-pink-500/15 text-pink-300 border-pink-500/30",
+};
+
+function StagePill({ stage }: { stage: string }) {
+  const cls = STAGE_PILL[stage as PipelineStage] ?? "bg-surface-4 text-fg-5 border-border";
+  const label = PIPELINE_STAGE_LABELS[stage as PipelineStage] ?? stage;
+  return (
+    <span className={`inline-block px-1.5 py-0.5 text-[10px] font-medium border rounded-sm ${cls}`}>
+      {label}
+    </span>
+  );
+}
+
 function eventDotClass(e: TimelineEvent): string {
   switch (e.kind) {
     case "lead_created":    return "bg-slate-400";
@@ -360,15 +413,21 @@ function TimelineRow({ event }: { event: TimelineEvent }) {
       );
     case "stage_change":
       return (
-        <div className="text-fg-3 text-xs flex items-center gap-1 flex-wrap">
-          {event.from_stage ? (
-            <>
-              <span className="text-fg-5">{PIPELINE_STAGE_LABELS[event.from_stage as PipelineStage] ?? event.from_stage}</span>
-              <ArrowRight size={10} className="text-fg-6" />
-            </>
-          ) : null}
-          <span className="font-medium">{PIPELINE_STAGE_LABELS[event.to_stage as PipelineStage] ?? event.to_stage}</span>
-          {event.stage_note && <span className="text-fg-5 text-[11px]">· {event.stage_note}</span>}
+        <div className="space-y-1">
+          <div className="flex items-center gap-1.5 flex-wrap">
+            {event.from_stage ? (
+              <>
+                <StagePill stage={event.from_stage} />
+                <ArrowRight size={11} className="text-fg-6 shrink-0" />
+              </>
+            ) : (
+              <span className="text-fg-5 text-[11px]">Etapa inicial</span>
+            )}
+            <StagePill stage={event.to_stage!} />
+          </div>
+          {event.stage_note && (
+            <div className="text-fg-4 text-[11px] italic">"{event.stage_note}"</div>
+          )}
         </div>
       );
     case "quotation_sent":

@@ -910,7 +910,7 @@ export type BotLeadResponse = {
   sla_status?: "ok" | "warning" | "overdue" | null;
   sla_threshold_days?: number | null;
   next_action_text?: string | null;
-  next_action_date?: string | null;
+  next_action_at?: string | null;  // ISO datetime (UTC)
   notes_count?: number | null;
 };
 
@@ -928,11 +928,11 @@ export type LeadNoteResponse = {
 export type LeadTrackingResponse = {
   lead_id: number;
   next_action_text: string | null;
-  next_action_date: string | null;
+  next_action_at: string | null;  // ISO datetime (UTC)
   updated_by_id: string | null;
   updated_by_name: string | null;
   updated_at: string | null;
-  days_until_action: number | null;
+  hours_until_action: number | null;
 };
 
 export type TimelineEvent = {
@@ -2572,7 +2572,7 @@ export const api = {
       request<void>(`/bot/leads/${leadId}/notes/${noteId}`, { method: "DELETE" }),
     leadTracking: (leadId: number) =>
       request<LeadTrackingResponse>(`/bot/leads/${leadId}/tracking`),
-    updateLeadTracking: (leadId: number, data: { next_action_text?: string | null; next_action_date?: string | null }) =>
+    updateLeadTracking: (leadId: number, data: { next_action_text?: string | null; next_action_at?: string | null }) =>
       request<LeadTrackingResponse>(`/bot/leads/${leadId}/tracking`, { method: "PUT", body: JSON.stringify(data) }),
     leadTimeline: (leadId: number) =>
       request<TimelineEvent[]>(`/bot/leads/${leadId}/timeline`),
