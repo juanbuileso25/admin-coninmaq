@@ -2080,6 +2080,7 @@ export type RentalQuotationSendRequest = {
   cc_emails?: string[];
   subject?: string | null;
   note?: string | null;
+  send_whatsapp?: boolean;
 };
 
 export type RentalQuotationSendHistoryItem = {
