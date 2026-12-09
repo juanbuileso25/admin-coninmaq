@@ -634,6 +634,7 @@ export default function RentalQuotationModal({ quotationId, onClose, onSaved }: 
         clientName={clientName}
         quotationNumber={savedNumber}
         contactName={contactName}
+        contactPhone={contactPhone}
         onClose={() => setSendOpen(false)}
         onSent={() => { setSendOpen(false); onSaved(); }}
       />
@@ -910,12 +911,13 @@ function ConditionsEditor({ conditions, onUpdate, onAdd, onRemove }: {
   );
 }
 
-function SendModal({ quotationId, defaultEmail, clientName, quotationNumber, contactName, onClose, onSent }: {
+function SendModal({ quotationId, defaultEmail, clientName, quotationNumber, contactName, contactPhone, onClose, onSent }: {
   quotationId: string;
   defaultEmail: string;
   clientName: string;
   quotationNumber: string;
   contactName: string;
+  contactPhone: string;
   onClose: () => void;
   onSent: () => void;
 }) {
@@ -933,7 +935,9 @@ function SendModal({ quotationId, defaultEmail, clientName, quotationNumber, con
   const [cc, setCc] = useState("");
   const [subject, setSubject] = useState(defaultSubject);
   const [note, setNote] = useState(defaultNote);
+  const [sendWhatsapp, setSendWhatsapp] = useState(false);
   const [sending, setSending] = useState(false);
+  const hasPhone = !!contactPhone.trim();
 
   async function handleSend() {
     const list = emails.split(/[,\s]+/).map(s => s.trim()).filter(Boolean);
@@ -946,8 +950,13 @@ function SendModal({ quotationId, defaultEmail, clientName, quotationNumber, con
         cc_emails: ccList,
         subject: subject.trim() || null,
         note: note.trim() || null,
+        send_whatsapp: sendWhatsapp && hasPhone,
       });
-      toast.success("Cotización enviada");
+      toast.success(
+        sendWhatsapp && hasPhone
+          ? "Cotización enviada por email y WhatsApp"
+          : "Cotización enviada"
+      );
       onSent();
     } catch (e: any) {
       toast.error(e?.detail ?? "Error al enviar");
@@ -961,7 +970,7 @@ function SendModal({ quotationId, defaultEmail, clientName, quotationNumber, con
       <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={onClose} />
       <div className="relative bg-surface-2 border border-border w-full max-w-md shadow-2xl">
         <div className="flex items-center justify-between px-5 py-4 border-b border-border">
-          <h3 className="text-fg font-semibold text-sm">Enviar cotización por email</h3>
+          <h3 className="text-fg font-semibold text-sm">Enviar cotización</h3>
           <button onClick={onClose} className="text-fg-5 hover:text-fg">
             <X size={18} />
           </button>
@@ -987,6 +996,28 @@ function SendModal({ quotationId, defaultEmail, clientName, quotationNumber, con
             <textarea value={note} onChange={e => setNote(e.target.value)} rows={6}
               className="w-full bg-surface-3 border border-border px-2 py-2 text-xs text-fg-2 outline-none focus:border-accent resize-none" />
           </div>
+          {/* WhatsApp opcional — solo si hay telefono del contacto */}
+          <label className={`flex items-center gap-2.5 px-3 py-2.5 border transition-colors ${
+            hasPhone
+              ? "cursor-pointer bg-surface-3 border-border hover:border-emerald-500/50"
+              : "cursor-not-allowed bg-surface-3/40 border-border opacity-60"
+          }`}>
+            <input
+              type="checkbox"
+              checked={sendWhatsapp && hasPhone}
+              disabled={!hasPhone}
+              onChange={(e) => setSendWhatsapp(e.target.checked)}
+              className="accent-emerald-500"
+            />
+            <span className="flex-1 text-xs">
+              <span className="text-fg-2 font-medium">Enviar también por WhatsApp</span>
+              <span className="block text-fg-6 text-[11px] mt-0.5">
+                {hasPhone
+                  ? `Se enviará a ${contactPhone} con el PDF adjunto`
+                  : "Agrega el teléfono del contacto para habilitar esta opción"}
+              </span>
+            </span>
+          </label>
         </div>
         <div className="flex justify-end gap-2 px-5 py-3 border-t border-border">
           <button onClick={onClose} className="px-4 py-2 text-xs text-fg-4 border border-border">Cancelar</button>
