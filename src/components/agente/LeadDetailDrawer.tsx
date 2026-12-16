@@ -9,9 +9,11 @@ import {
   api,
   type BotLeadResponse,
   type LeadChannelResponse,
+  type LeadTypeHistoryResponse,
   type PipelineStage,
   PIPELINE_STAGES,
   PIPELINE_STAGE_LABELS,
+  LEAD_TYPE_LABELS,
 } from "../../services/api";
 import NuevaCotizacionDrawer from "./NuevaCotizacionDrawer";
 import Select from "../ui/Select";
@@ -109,6 +111,19 @@ export default function LeadDetailDrawer({ lead, onClose, onStageChanged }: Prop
   useEffect(() => {
     api.leadChannels.list(true).then(setChannels).catch(() => {});
   }, []);
+
+  // Historial de vertical (lead_type)
+  const [typeHistory, setTypeHistory]         = useState<LeadTypeHistoryResponse[]>([]);
+  const [loadingTypeHistory, setLoadingTypeH] = useState(false);
+
+  useEffect(() => {
+    if (!lead) { setTypeHistory([]); return; }
+    setLoadingTypeH(true);
+    api.bot.leadTypeHistory(lead.id)
+      .then(setTypeHistory)
+      .catch(() => setTypeHistory([]))
+      .finally(() => setLoadingTypeH(false));
+  }, [lead?.id]);
 
   // Edición de valor de cierre
   const [closeValueInput, setCloseValueInput] = useState("");
@@ -350,6 +365,32 @@ export default function LeadDetailDrawer({ lead, onClose, onStageChanged }: Prop
                 <p className="text-amber-300/80 text-[11px] mt-2">
                   Este lead no tiene canal asignado. Elegí uno para que aparezca en las métricas.
                 </p>
+              )}
+            </Section>
+
+            {/* ── Vertical ─────────────────────────────────────────────────── */}
+            <Section title="Vertical">
+              <div className="flex items-center gap-2">
+                <span className="px-2 py-1 text-xs font-medium bg-accent/15 text-accent border border-accent/30 rounded-sm">
+                  {LEAD_TYPE_LABELS[lead.lead_type] ?? lead.lead_type}
+                </span>
+                {loadingTypeHistory && <Loader2 size={12} className="animate-spin text-accent" />}
+              </div>
+              {typeHistory.length > 0 && (
+                <div className="mt-3 space-y-1.5">
+                  <p className="text-fg-5 text-[10px] uppercase tracking-wider mb-1">Historial</p>
+                  {typeHistory.map(h => (
+                    <div key={h.id} className="flex items-center gap-2 text-[11px] text-fg-4">
+                      <span className="text-fg-6 shrink-0">
+                        {new Date(h.created_at).toLocaleDateString("es-CO", { day: "2-digit", month: "short", year: "numeric" })}
+                      </span>
+                      <span>
+                        {h.from_type ? `${LEAD_TYPE_LABELS[h.from_type] ?? h.from_type} → ` : ""}
+                        {LEAD_TYPE_LABELS[h.to_type] ?? h.to_type}
+                      </span>
+                    </div>
+                  ))}
+                </div>
               )}
             </Section>
 
