@@ -809,15 +809,18 @@ export type ReleaseAdvisorResponse = {
 };
 
 export type AdvisorMetrics = {
-  advisor_id: number;
+  advisor_id: number | null;
+  user_id: string | null;
   name: string;
-  current_load: number;
-  max_capacity: number;
+  current_load: number | null;
+  max_capacity: number | null;
   total_leads: number;
   leads_won: number;
   leads_lost: number;
   win_rate_pct: number;
   value_won: number;
+  quotations_created: number;
+  quotations_value: number;
 };
 
 // ─── PQRS (queja / reclamo / sugerencia) ──────────────────────────────────
