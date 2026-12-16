@@ -4,9 +4,9 @@ import { useNavigate } from "react-router-dom";
 import {
   Plus, FileText, CheckCircle2, Clock, AlertCircle, ArrowRight,
   Loader2, Search, Trash2, LayoutList, Kanban, ReceiptText, Mail, DollarSign, Percent, Send, Ghost, XCircle,
-  ChevronDown, AlertTriangle,
+  ChevronDown, AlertTriangle, UserPlus,
 } from "lucide-react";
-import { api, type RentalQuotationListItem, type RentalQuotationStatus } from "../../services/api";
+import { api, type RentalQuotationListItem, type RentalQuotationStatus, type BotLeadResponse } from "../../services/api";
 import { toast } from "sonner";
 import RentalQuotationModal from "../../components/renta/RentalQuotationModal";
 import LostQuotationModal from "../../components/renta/LostQuotationModal";
@@ -78,7 +78,7 @@ function monthEnd(month: string) {
   return `${month}-${String(new Date(y, m, 0).getDate()).padStart(2, "0")}`;
 }
 
-type ViewMode = "lista" | "pipeline";
+type ViewMode = "lista" | "pipeline" | "leads";
 
 export default function RentalQuotationsPage() {
   const nav = useNavigate();
@@ -161,6 +161,34 @@ export default function RentalQuotationsPage() {
 
   useEffect(() => { load(); /* eslint-disable-next-line */ }, [status, dateFrom, dateTo]);
   useEffect(() => { loadAccumulated(); }, []);
+
+  // ── Leads de Ivonne (vertical "alquiler") ───────────────────────────────────
+  // Captura (sin cotización automática): Ivonne solo recopila el interes y
+  // deja el lead para que el asesor arme la cotizacion manualmente arriba.
+  const [alquilerLeads, setAlquilerLeads] = useState<BotLeadResponse[]>([]);
+  const [loadingLeads, setLoadingLeads] = useState(false);
+
+  async function loadAlquilerLeads() {
+    setLoadingLeads(true);
+    try {
+      const res = await api.bot.leads({
+        lead_type: "alquiler",
+        date_from: dateFrom || undefined,
+        date_to:   dateTo   || undefined,
+        page_size: 50,
+      });
+      setAlquilerLeads(res.data);
+    } catch {
+      toast.error("Error al cargar leads de alquiler");
+    } finally {
+      setLoadingLeads(false);
+    }
+  }
+
+  useEffect(() => {
+    if (view === "leads") loadAlquilerLeads();
+    /* eslint-disable-next-line */
+  }, [view, dateFrom, dateTo]);
 
   useEffect(() => {
     const t = setTimeout(() => load(), 300);
@@ -367,6 +395,12 @@ export default function RentalQuotationsPage() {
               }`}>
               <Kanban size={13} /> Pipeline
             </button>
+            <button onClick={() => changeView("leads")}
+              className={`flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium transition-colors ${
+                view === "leads" ? "bg-accent text-black" : "text-fg-4 hover:text-fg"
+              }`}>
+              <UserPlus size={13} /> Leads de Ivonne
+            </button>
           </div>
           <button
             onClick={openCreate}
@@ -395,14 +429,15 @@ export default function RentalQuotationsPage() {
       </div>
 
       {/* Stat cards (cambian según vista) */}
-      {view === "lista" ? (
+      {view === "lista" && (
         <div className="grid grid-cols-2 md:grid-cols-4 gap-3 animate-fade-up">
           <StatCard label="Total acumulado"   value={String(totalAccumulated)}         icon={ReceiptText} accent delay={0}   />
           <StatCard label="Del período"       value={String(stats.quotationsPeriod)}   icon={ReceiptText}         delay={50}  />
           <StatCard label="Enviadas"          value={String(stats.sentPeriod)}         icon={Mail}                delay={100} sub={stats.pending ? `${stats.pending} pendientes` : undefined} />
           <StatCard label="Valor pipeline"    value={formatCOP(stats.pipelineValue)}   icon={DollarSign}          delay={150} />
         </div>
-      ) : (
+      )}
+      {view === "pipeline" && (
         <div className="grid grid-cols-2 md:grid-cols-4 gap-3 animate-fade-up">
           <StatCard label="Total período"     value={String(stats.quotationsPeriod)}   icon={ReceiptText} accent delay={0}   />
           <StatCard label="Enviadas"          value={formatCOP(stats.pipelineValue)}   icon={Send}                delay={50}  sub={`${stats.sentPeriod} cotizaciones`} />
@@ -410,31 +445,81 @@ export default function RentalQuotationsPage() {
           <StatCard label="Tasa de cierre"    value={`${stats.tasaCierre}%`}           icon={Percent}             delay={150} sub={`${stats.closedWins} de ${stats.sentPeriod}`} />
         </div>
       )}
+      {view === "leads" && (
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-3 animate-fade-up">
+          <StatCard label="Leads del período" value={String(alquilerLeads.length)}     icon={UserPlus}    accent delay={0}   />
+        </div>
+      )}
 
       {/* Filtros */}
-      <div className="flex gap-3 flex-wrap">
-        <div className="relative flex-1 min-w-[200px]">
-          <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-fg-6 pointer-events-none" />
-          <input
-            value={search}
-            onChange={e => setSearch(e.target.value)}
-            placeholder="Buscar por número, cliente o proyecto..."
-            className="w-full bg-surface-2 border border-border text-fg pl-9 pr-4 py-2.5 text-sm placeholder:text-fg-6 outline-none focus:border-accent"
-          />
-        </div>
-        {view === "lista" && (
-          <div className="w-44">
-            <Select
-              value={status}
-              onChange={(v) => setStatus(v as "" | RentalQuotationStatus)}
-              placeholder="Estado: todos"
-              clearable
-              compact
-              options={STATUS_SELECT_OPTS}
+      {view !== "leads" && (
+        <div className="flex gap-3 flex-wrap">
+          <div className="relative flex-1 min-w-[200px]">
+            <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-fg-6 pointer-events-none" />
+            <input
+              value={search}
+              onChange={e => setSearch(e.target.value)}
+              placeholder="Buscar por número, cliente o proyecto..."
+              className="w-full bg-surface-2 border border-border text-fg pl-9 pr-4 py-2.5 text-sm placeholder:text-fg-6 outline-none focus:border-accent"
             />
           </div>
-        )}
-      </div>
+          {view === "lista" && (
+            <div className="w-44">
+              <Select
+                value={status}
+                onChange={(v) => setStatus(v as "" | RentalQuotationStatus)}
+                placeholder="Estado: todos"
+                clearable
+                compact
+                options={STATUS_SELECT_OPTS}
+              />
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* ─── Leads de Ivonne (vertical "alquiler") ─── */}
+      {view === "leads" && (
+        <div className="animate-fade-up space-y-3">
+          <p className="text-fg-5 text-xs">
+            Leads que Ivonne capturó para la vertical de alquiler. Ella no genera cotización
+            automática aquí — usa estos datos para crear la cotización manualmente arriba.
+          </p>
+          {loadingLeads ? (
+            <div className="flex justify-center py-10"><Loader2 size={20} className="animate-spin text-accent" /></div>
+          ) : alquilerLeads.length === 0 ? (
+            <div className="border border-dashed border-border px-4 py-8 text-center text-fg-5 text-xs">
+              Sin leads de alquiler en este período
+            </div>
+          ) : (
+            <div className="bg-surface-2 border border-border divide-y divide-border">
+              {alquilerLeads.map(lead => (
+                <button
+                  key={lead.id}
+                  type="button"
+                  onClick={() => nav(`/comercial/leads?open=${lead.id}`)}
+                  className="w-full flex items-center justify-between gap-3 px-4 py-3 text-left hover:bg-surface-3 transition-colors"
+                >
+                  <div className="min-w-0">
+                    <p className="text-fg text-sm font-medium truncate">
+                      {lead.name ?? <span className="text-fg-5 italic">Sin nombre</span>}
+                      {lead.company && <span className="text-fg-5 font-normal"> · {lead.company}</span>}
+                    </p>
+                    <p className="text-fg-5 text-xs mt-0.5 truncate">
+                      {lead.phone_number ?? "—"}
+                      {lead.equipment_interest && ` · ${lead.equipment_interest}`}
+                      {lead.city && ` · ${lead.city}`}
+                    </p>
+                  </div>
+                  <span className="text-fg-6 text-[10px] uppercase tracking-wider shrink-0">
+                    {new Date(lead.created_at).toLocaleDateString("es-CO", { day: "2-digit", month: "short" })}
+                  </span>
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
 
       {/* Chips de estado (solo lista, redundante con el select pero más visual) */}
       {view === "lista" && (
