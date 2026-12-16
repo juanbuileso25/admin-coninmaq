@@ -1,95 +1,101 @@
-import { AlertCircle, Trophy, Target, Star, Hourglass } from "lucide-react";
+import { useEffect, useState } from "react";
+import { AlertCircle, Loader2, Trophy, Gauge, CheckCircle2, XCircle, DollarSign } from "lucide-react";
+import { api, type AdvisorMetrics } from "../../../services/api";
+
+function formatCOP(v: number): string {
+  return new Intl.NumberFormat("es-CO", { style: "currency", currency: "COP", maximumFractionDigits: 0 }).format(v);
+}
 
 export default function DashboardVendedoresTab({ showDevNotes = false }: { showDevNotes?: boolean }) {
-  if (!showDevNotes) {
-    // Vista para usuarios finales: solo mensaje "Próximamente"
-    return (
-      <div className="animate-fade-up flex flex-col items-center justify-center text-center py-20 bg-surface-2 border border-border">
-        <div className="w-14 h-14 bg-accent/10 border border-accent/30 flex items-center justify-center mb-4">
-          <Hourglass size={22} className="text-accent" />
-        </div>
-        <h3 className="text-fg text-lg font-semibold mb-1">Desempeño por vendedor</h3>
-        <p className="text-fg-5 text-sm max-w-md">
-          Próximamente podrás ver aquí el ranking de vendedores, metas, CSAT y valor facturado por cada asesor.
-        </p>
-      </div>
-    );
-  }
+  const [metrics, setMetrics] = useState<AdvisorMetrics[] | null>(null);
+  const [loading, setLoading] = useState(true);
 
-  // Vista dev: banner + preview visual
+  useEffect(() => {
+    api.advisors.metrics()
+      .then(setMetrics)
+      .catch(() => setMetrics([]))
+      .finally(() => setLoading(false));
+  }, []);
+
   return (
     <div className="space-y-4 animate-fade-up">
-      <div className="bg-amber-500/5 border border-amber-500/30 p-4 flex items-start gap-3">
-        <AlertCircle size={16} className="text-amber-400 shrink-0 mt-0.5" />
-        <div className="text-xs text-amber-200/90">
-          <div className="font-semibold mb-1">Datos de vendedores pendientes</div>
-          <p className="text-amber-200/70 leading-relaxed">
-            Esta sección requiere datos que aún no se capturan en la BD:
-          </p>
-          <ul className="list-disc list-inside mt-2 space-y-0.5 text-amber-200/80">
-            <li>Asignación formal <strong>lead → asesor</strong> (ya existe <code className="bg-amber-900/40 px-1">advisor_id</code> en leads, falta uso consistente)</li>
-            <li>Meta mensual por asesor → tabla nueva <code className="bg-amber-900/40 px-1">advisor_targets</code></li>
-            <li>CSAT ligado al asesor que atendió → añadir <code className="bg-amber-900/40 px-1">advisor_id</code> a <code className="bg-amber-900/40 px-1">customer_reviews</code></li>
-            <li>Avatar en <code className="bg-amber-900/40 px-1">users.avatar_url</code></li>
-            <li>Sede del asesor (opcional) → columna <code className="bg-amber-900/40 px-1">sede</code> en users</li>
-          </ul>
+      {showDevNotes && (
+        <div className="bg-amber-500/5 border border-amber-500/30 p-4 flex items-start gap-3">
+          <AlertCircle size={16} className="text-amber-400 shrink-0 mt-0.5" />
+          <div className="text-xs text-amber-200/90">
+            <div className="font-semibold mb-1">Pendiente (no bloquea esta vista)</div>
+            <ul className="list-disc list-inside mt-1 space-y-0.5 text-amber-200/80">
+              <li>Meta mensual por asesor — requiere definir una cuota de negocio (tabla <code className="bg-amber-900/40 px-1">advisor_targets</code>)</li>
+              <li>CSAT ligado al asesor que atendió — requiere agregar <code className="bg-amber-900/40 px-1">advisor_id</code> a <code className="bg-amber-900/40 px-1">customer_reviews</code> y capturarlo en la encuesta del bot</li>
+            </ul>
+          </div>
         </div>
-      </div>
+      )}
 
-      {/* Placeholder visual de la vista futura */}
-      <div className="bg-surface-2 border border-border p-5">
-        <h3 className="text-accent text-xs uppercase tracking-wider font-bold mb-4">▸ Preview de la vista futura</h3>
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-          {[1, 2, 3].map(rank => (
-            <div key={rank} className="bg-surface-3/60 border border-border/60 p-4 relative overflow-hidden opacity-60">
-              <div className="absolute top-2 right-2 bg-accent/20 text-accent text-[10px] px-2 py-0.5 flex items-center gap-1 font-bold">
-                <Trophy size={10} /> Ranking #{rank}
-              </div>
-              <div className="flex items-center gap-3 mb-3">
-                <div className="w-12 h-12 rounded-full bg-surface-4 border border-accent/40 flex items-center justify-center text-fg-5 text-xs font-bold">
-                  ??
-                </div>
-                <div>
-                  <div className="text-fg-3 text-sm font-semibold">Asesor {rank}</div>
-                  <div className="text-fg-6 text-[10px]">Sede Medellín</div>
-                </div>
-              </div>
-              <div className="mb-3">
-                <div className="flex items-center justify-between text-[10px] text-fg-5 mb-1">
-                  <span className="uppercase tracking-wider flex items-center gap-1"><Target size={10} /> Meta alcanzada</span>
-                  <span className="text-fg-3">—%</span>
-                </div>
-                <div className="h-1.5 bg-surface-4"><div className="h-full w-0 bg-accent/40"></div></div>
-              </div>
-              <div className="grid grid-cols-2 gap-2 text-xs">
-                <div className="bg-surface-4/60 p-2 border border-border/50">
-                  <div className="text-fg-6 text-[9px] uppercase">Leads</div>
-                  <div className="text-fg-3 text-lg font-bold">—</div>
-                </div>
-                <div className="bg-surface-4/60 p-2 border border-border/50">
-                  <div className="text-fg-6 text-[9px] uppercase">Cotizaciones</div>
-                  <div className="text-fg-3 text-lg font-bold">—</div>
-                </div>
-                <div className="bg-surface-4/60 p-2 border border-border/50">
-                  <div className="text-fg-6 text-[9px] uppercase">Ventas</div>
-                  <div className="text-fg-3 text-lg font-bold">—</div>
-                </div>
-                <div className="bg-surface-4/60 p-2 border border-border/50">
-                  <div className="text-fg-6 text-[9px] uppercase">Facturado</div>
-                  <div className="text-fg-3 text-sm font-bold">—</div>
-                </div>
-              </div>
-              <div className="mt-3 pt-3 border-t border-border/50 flex items-center justify-between">
-                <span className="text-fg-6 text-[10px] uppercase">CSAT</span>
-                <div className="flex items-center gap-0.5">
-                  {[1, 2, 3, 4, 5].map(s => <Star key={s} size={11} className="text-fg-6" />)}
-                  <span className="text-fg-6 text-xs ml-1">—/5</span>
-                </div>
-              </div>
-            </div>
-          ))}
+      {loading ? (
+        <div className="flex justify-center py-16"><Loader2 size={20} className="animate-spin text-accent" /></div>
+      ) : !metrics || metrics.length === 0 ? (
+        <div className="border border-dashed border-border px-4 py-10 text-center text-fg-5 text-xs">
+          Sin asesores activos o sin leads atendidos todavía
         </div>
-      </div>
+      ) : (
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+          {metrics.map((a, i) => {
+            const loadPct = a.max_capacity > 0 ? Math.min(100, Math.round((a.current_load / a.max_capacity) * 100)) : 0;
+            return (
+              <div key={a.advisor_id} className="bg-surface-2 border border-border p-4 relative">
+                {i === 0 && a.value_won > 0 && (
+                  <div className="absolute top-2 right-2 bg-accent/20 text-accent text-[10px] px-2 py-0.5 flex items-center gap-1 font-bold">
+                    <Trophy size={10} /> Top valor ganado
+                  </div>
+                )}
+                <div className="flex items-center gap-3 mb-3">
+                  <div className="w-10 h-10 rounded-full bg-surface-4 border border-accent/40 flex items-center justify-center text-fg-4 text-xs font-bold shrink-0">
+                    {a.name.split(" ").map(p => p[0]).slice(0, 2).join("").toUpperCase()}
+                  </div>
+                  <div className="min-w-0">
+                    <div className="text-fg-3 text-sm font-semibold truncate">{a.name}</div>
+                    <div className="text-fg-6 text-[10px] uppercase tracking-wider">{a.total_leads} leads atendidos</div>
+                  </div>
+                </div>
+
+                <div className="mb-3">
+                  <div className="flex items-center justify-between text-[10px] text-fg-5 mb-1">
+                    <span className="uppercase tracking-wider flex items-center gap-1"><Gauge size={10} /> Carga actual</span>
+                    <span className="text-fg-3">{a.current_load} / {a.max_capacity}</span>
+                  </div>
+                  <div className="h-1.5 bg-surface-4">
+                    <div
+                      className={`h-full ${loadPct >= 100 ? "bg-red-400" : loadPct >= 70 ? "bg-amber-400" : "bg-accent/60"}`}
+                      style={{ width: `${loadPct}%` }}
+                    />
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-3 gap-2 text-xs">
+                  <div className="bg-surface-4/60 p-2 border border-border/50">
+                    <div className="text-fg-6 text-[9px] uppercase flex items-center gap-1"><CheckCircle2 size={9} /> Ganados</div>
+                    <div className="text-emerald-400 text-lg font-bold">{a.leads_won}</div>
+                  </div>
+                  <div className="bg-surface-4/60 p-2 border border-border/50">
+                    <div className="text-fg-6 text-[9px] uppercase flex items-center gap-1"><XCircle size={9} /> Perdidos</div>
+                    <div className="text-red-400 text-lg font-bold">{a.leads_lost}</div>
+                  </div>
+                  <div className="bg-surface-4/60 p-2 border border-border/50">
+                    <div className="text-fg-6 text-[9px] uppercase">Cierre</div>
+                    <div className="text-fg-3 text-lg font-bold">{a.win_rate_pct}%</div>
+                  </div>
+                </div>
+
+                <div className="mt-2 pt-2 border-t border-border/50 flex items-center justify-between">
+                  <span className="text-fg-6 text-[10px] uppercase flex items-center gap-1"><DollarSign size={10} /> Valor ganado</span>
+                  <span className="text-fg text-sm font-bold">{formatCOP(a.value_won)}</span>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
     </div>
   );
 }
