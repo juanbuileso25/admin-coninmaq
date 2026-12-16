@@ -138,6 +138,7 @@ export default function LeadsPage() {
   const [industryFilter, setIndustry] = useState("");
   const [typeFilter, setType]         = useState("");
   const [tierFilter, setTier]         = useState("");
+  const [vertical, setVertical]       = useState<"maquinaria" | "maquinaria_usada">("maquinaria");
 
   // ── Kanban state ───────────────────────────────────────────────────────────
   const [pipeline, setPipeline]               = useState<PipelineColumnResponse[]>([]);
@@ -172,7 +173,7 @@ export default function LeadsPage() {
     setLoading(true);
     try {
       const res = await api.bot.leads({
-        lead_type:   "maquinaria",
+        lead_type:   vertical,
         industry:    industryFilter || undefined,
         client_type: typeFilter     || undefined,
         tier:        tierFilter     || undefined,
@@ -192,7 +193,7 @@ export default function LeadsPage() {
     setPipelineLoading(true);
     try {
       const data = await api.bot.pipeline({
-        lead_type: "maquinaria",
+        lead_type: vertical,
         search:    kanbanSearch || undefined,
         date_from: dateFrom     || undefined,
         date_to:   dateTo       || undefined,
@@ -203,18 +204,21 @@ export default function LeadsPage() {
     } finally {
       setPipelineLoading(false);
     }
-  }, [kanbanSearch, dateFrom, dateTo]);
+  }, [kanbanSearch, dateFrom, dateTo, vertical]);
 
   // Métricas
   useEffect(() => {
-    api.bot.metrics({ date_from: dateFrom || undefined, date_to: dateTo || undefined })
+    api.bot.metrics({ date_from: dateFrom || undefined, date_to: dateTo || undefined, lead_type: vertical })
       .then(setMetrics).catch(() => null);
-  }, [dateFrom, dateTo]);
+  }, [dateFrom, dateTo, vertical]);
+
+  // Al cambiar de vertical, volver a la página 1 (puede tener menos páginas)
+  useEffect(() => { setPage(1); }, [vertical]);
 
   // Lista
   useEffect(() => {
     if (viewMode === "lista") loadLeads();
-  }, [page, industryFilter, typeFilter, tierFilter, viewMode, dateFrom, dateTo]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [page, industryFilter, typeFilter, tierFilter, viewMode, dateFrom, dateTo, vertical]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Pipeline
   useEffect(() => {
@@ -268,7 +272,9 @@ export default function LeadsPage() {
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
             <h1 className="text-fg font-bold text-xl">Leads</h1>
-            <p className="text-fg-5 text-sm mt-0.5">Todos los leads del pipeline comercial</p>
+            <p className="text-fg-5 text-sm mt-0.5">
+              {vertical === "maquinaria" ? "Maquinaria nueva" : "Maquinaria usada"} · pipeline comercial
+            </p>
           </div>
           <div className="flex items-center gap-2 flex-wrap">
             <button
@@ -277,6 +283,24 @@ export default function LeadsPage() {
             >
               <UserPlus size={13} /> Nuevo lead
             </button>
+            <div className="flex bg-surface-2 border border-border p-0.5">
+              <button
+                onClick={() => setVertical("maquinaria")}
+                className={`px-3 py-1.5 text-xs font-medium transition-colors ${
+                  vertical === "maquinaria" ? "bg-accent text-black" : "text-fg-4 hover:text-fg"
+                }`}
+              >
+                Nueva
+              </button>
+              <button
+                onClick={() => setVertical("maquinaria_usada")}
+                className={`px-3 py-1.5 text-xs font-medium transition-colors ${
+                  vertical === "maquinaria_usada" ? "bg-accent text-black" : "text-fg-4 hover:text-fg"
+                }`}
+              >
+                Usada
+              </button>
+            </div>
             <div className="flex bg-surface-2 border border-border p-0.5">
               <button
                 onClick={() => setViewMode("lista")}
