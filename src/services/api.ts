@@ -902,8 +902,12 @@ export type BotLeadResponse = {
   channel_color: string | null;
   phone_number: string | null;
   name: string | null;
+  first_name?: string | null;
+  middle_name?: string | null;
+  last_name?: string | null;
   email: string | null;
   company: string | null;
+  city?: string | null;
   client_type: string;
   lead_type: string;
   equipment_interest: string | null;
@@ -911,6 +915,8 @@ export type BotLeadResponse = {
   industry: string | null;
   budget_text: string | null;
   budget_value: number;
+  notes?: string | null;
+  last_interaction_at?: string | null;
   rut_nit: string | null;
   rut_razon_social: string | null;
   rut_direccion: string | null;
@@ -935,6 +941,9 @@ export type BotLeadResponse = {
   next_action_text?: string | null;
   next_action_at?: string | null;  // ISO datetime (UTC)
   notes_count?: number | null;
+  // Asesor asignado (resuelto desde la sesión del bot)
+  assigned_advisor_id?: string | null;
+  assigned_advisor_name?: string | null;
 };
 
 // ── Traceability (notas, tracking, timeline) — genérico para todas las entidades ──
