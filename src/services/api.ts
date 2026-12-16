@@ -808,6 +808,18 @@ export type ReleaseAdvisorResponse = {
   current_load: number;
 };
 
+export type AdvisorMetrics = {
+  advisor_id: number;
+  name: string;
+  current_load: number;
+  max_capacity: number;
+  total_leads: number;
+  leads_won: number;
+  leads_lost: number;
+  win_rate_pct: number;
+  value_won: number;
+};
+
 // ─── PQRS (queja / reclamo / sugerencia) ──────────────────────────────────
 
 export const PQRS_TYPES = ["queja", "reclamo", "sugerencia"] as const;
@@ -2719,6 +2731,8 @@ export const api = {
       request<AdvisorProfileResponse>(`/advisors/${id}`, { method: "DELETE" }),
     release: (id: number) =>
       request<ReleaseAdvisorResponse>(`/advisors/${id}/release`, { method: "POST" }),
+    metrics: () =>
+      request<AdvisorMetrics[]>(`/advisors/metrics`),
   },
 
   pqrs: {
