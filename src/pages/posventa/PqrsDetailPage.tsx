@@ -234,7 +234,17 @@ export default function PqrsDetailPage() {
           <Card title="Trazabilidad">
             <Meta label="Canal" value={pqrs.channel} />
             <Meta label="Sesión del bot" value={pqrs.source_session_id ?? "—"} mono />
-            <Meta label="Lead" value={pqrs.source_lead_id ? `#${pqrs.source_lead_id}` : "—"} />
+            <Meta label="Lead" value={
+              pqrs.source_lead_id ? (
+                <button
+                  type="button"
+                  onClick={() => nav(`/comercial/leads?open=${pqrs.source_lead_id}`)}
+                  className="text-blue-500 hover:text-blue-400 underline"
+                >
+                  #{pqrs.source_lead_id}
+                </button>
+              ) : "—"
+            } />
             <Meta label="Creada" value={new Date(pqrs.created_at).toLocaleString("es-CO")} />
             <Meta label="Última actualización" value={new Date(pqrs.updated_at).toLocaleString("es-CO")} />
             {pqrs.responded_at && (
@@ -271,7 +281,7 @@ function Card({ title, children }: { title: string; children: React.ReactNode })
   );
 }
 
-function Meta({ label, value, mono }: { label: string; value: string; mono?: boolean }) {
+function Meta({ label, value, mono }: { label: string; value: React.ReactNode; mono?: boolean }) {
   return (
     <div className="flex items-start gap-2 py-1 text-xs">
       <span className="text-fg-6 min-w-[8rem]">{label}</span>

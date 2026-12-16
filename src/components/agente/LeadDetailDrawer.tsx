@@ -366,6 +366,11 @@ export default function LeadDetailDrawer({ lead, onClose, onStageChanged }: Prop
                   Este lead no tiene canal asignado. Elegí uno para que aparezca en las métricas.
                 </p>
               )}
+              {lead.assigned_advisor_name && (
+                <div className="mt-2">
+                  <InfoRow label="Asesor asignado" value={lead.assigned_advisor_name} />
+                </div>
+              )}
             </Section>
 
             {/* ── Vertical ─────────────────────────────────────────────────── */}
@@ -546,9 +551,12 @@ export default function LeadDetailDrawer({ lead, onClose, onStageChanged }: Prop
             </Section>
 
             {/* ── Interés comercial ────────────────────────────────────────── */}
-            {(lead.equipment_interest || lead.budget_text || lead.timeline || lead.num_units) && (
+            {(lead.equipment_interest || lead.budget_text || lead.timeline || lead.num_units
+              || lead.city || lead.client_type || lead.num_machines != null || lead.role || lead.payment_method) && (
               <Section title="Interés comercial">
                 <div className="space-y-2">
+                  <InfoRow label="Ciudad" value={lead.city} />
+                  <InfoRow label="Tipo de cliente" value={lead.client_type} />
                   <InfoRow label="Equipo de interés" value={
                     lead.equipment_interest ? (
                       <span className="flex items-center gap-1"><Briefcase size={11} />{lead.equipment_interest}</span>
@@ -565,6 +573,9 @@ export default function LeadDetailDrawer({ lead, onClose, onStageChanged }: Prop
                       : lead.budget_text ?? null
                   } />
                   <InfoRow label="Timeline" value={lead.timeline} />
+                  <InfoRow label="Máquinas en su flota" value={lead.num_machines != null ? String(lead.num_machines) : null} />
+                  <InfoRow label="Rol del contacto" value={lead.role} />
+                  <InfoRow label="Medio de pago" value={lead.payment_method} />
                 </div>
               </Section>
             )}
