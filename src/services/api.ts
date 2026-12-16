@@ -758,6 +758,7 @@ export type AdvisorProfileResponse = {
   name: string;
   phone: string;
   email: string | null;
+  user_id: string | null;
   teams: AdvisorTeam[];
   is_active: boolean;
   current_load: number;
@@ -771,6 +772,7 @@ export type AdvisorProfileCreate = {
   name: string;
   phone: string;
   email?: string | null;
+  user_id?: string | null;
   teams: AdvisorTeam[];
   is_active?: boolean;
   max_capacity?: number;
