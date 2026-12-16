@@ -131,7 +131,7 @@ export default function RentalMachineDetailPage() {
       <div className="animate-fade-up" style={{ animationDelay: "60ms", animationFillMode: "both" }}>
         {tab === "readings"    && <RentalReadingsTab machineId={m.id} assignments={data.assignments} currentAssignment={cur} onChange={load} />}
         {tab === "config"      && <RentalAssignmentsTab machineId={m.id} assignments={data.assignments} onChange={load} />}
-        {tab === "maintenance" && <RentalMaintenancesTab machineId={m.id} />}
+        {tab === "maintenance" && <RentalMaintenancesTab machineId={m.id} machineTitle={`${m.code} · ${m.plate}`} />}
         {tab === "attachments" && <RentalAttachmentsTab machineId={m.id} />}
         {tab === "trazabilidad" && <TrazabilidadWrapper machineId={m.id} />}
       </div>
