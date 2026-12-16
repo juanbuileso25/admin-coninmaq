@@ -36,6 +36,7 @@ import ProveedoresPage      from "./pages/ajustes/ProveedoresPage";
 import ModulosPage          from "./pages/ajustes/ModulosPage";
 import MenuPage             from "./pages/ajustes/MenuPage";
 import CanalesPage          from "./pages/ajustes/CanalesPage";
+import AsesoresPage         from "./pages/ajustes/AsesoresPage";
 import PedidosMaquinasPage  from "./pages/pedidos/PedidosMaquinasPage";
 import PedidoDetailPage     from "./pages/pedidos/PedidoDetailPage";
 import ProspectingPage          from "./pages/prospecting/ProspectingPage";
@@ -45,6 +46,8 @@ import RepuestosInventarioPage      from "./pages/inventario/RepuestosInventario
 import CotizacionesRepuestosPage    from "./pages/posventa/CotizacionesRepuestosPage";
 import ServicioTecnicoPage          from "./pages/posventa/ServicioTecnicoPage";
 import ServicioTecnicoDetailPage    from "./pages/posventa/ServicioTecnicoDetailPage";
+import PqrsPage                     from "./pages/posventa/PqrsPage";
+import PqrsDetailPage               from "./pages/posventa/PqrsDetailPage";
 import VehiculosPage                from "./pages/documentos/VehiculosPage";
 import EmpleadosPage                from "./pages/documentos/EmpleadosPage";
 
@@ -112,6 +115,8 @@ export default function App() {
         <Route path="/posventa/cotizaciones"  element={<CotizacionesRepuestosPage />} />
         <Route path="/posventa/servicio-tecnico"     element={<ServicioTecnicoPage />} />
         <Route path="/posventa/servicio-tecnico/:id" element={<ServicioTecnicoDetailPage />} />
+        <Route path="/posventa/pqrs"                 element={<PqrsPage />} />
+        <Route path="/posventa/pqrs/:id"             element={<PqrsDetailPage />} />
 
         {/* Redirects de rutas antiguas */}
         <Route path="/agente/leads"                element={<Navigate to="/comercial/leads" replace />} />
@@ -131,6 +136,7 @@ export default function App() {
         <Route path="/ajustes/modulos"     element={<ModulosPage />} />
         <Route path="/ajustes/menu"        element={<MenuPage />} />
         <Route path="/ajustes/canales"     element={<CanalesPage />} />
+        <Route path="/ajustes/asesores"    element={<AsesoresPage />} />
 
         {/* Prospección */}
         <Route path="/comercial/prospectos" element={<ProspectingPage />} />
