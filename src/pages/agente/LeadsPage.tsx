@@ -136,6 +136,7 @@ export default function LeadsPage() {
   const [loading, setLoading]         = useState(true);
   const [search, setSearch]           = useState("");
   const [industryFilter, setIndustry] = useState("");
+  const [cityFilter, setCityFilter]   = useState("");
   const [typeFilter, setType]         = useState("");
   const [tierFilter, setTier]         = useState("");
   const [vertical, setVertical]       = useState<"maquinaria" | "maquinaria_usada">("maquinaria");
@@ -175,6 +176,7 @@ export default function LeadsPage() {
       const res = await api.bot.leads({
         lead_type:   vertical,
         industry:    industryFilter || undefined,
+        city:        cityFilter     || undefined,
         client_type: typeFilter     || undefined,
         tier:        tierFilter     || undefined,
         date_from:   dateFrom       || undefined,
@@ -218,7 +220,7 @@ export default function LeadsPage() {
   // Lista
   useEffect(() => {
     if (viewMode === "lista") loadLeads();
-  }, [page, industryFilter, typeFilter, tierFilter, viewMode, dateFrom, dateTo, vertical]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [page, industryFilter, cityFilter, typeFilter, tierFilter, viewMode, dateFrom, dateTo, vertical]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Pipeline
   useEffect(() => {
@@ -422,6 +424,12 @@ export default function LeadsPage() {
                 value={industryFilter}
                 onChange={e => { setIndustry(e.target.value); setPage(1); }}
               />
+              <input
+                className="bg-surface-2 border border-border text-fg-3 text-sm px-3 py-2.5 outline-none focus:border-accent w-36"
+                placeholder="Ciudad..."
+                value={cityFilter}
+                onChange={e => { setCityFilter(e.target.value); setPage(1); }}
+              />
               <div className="w-36">
                 <Select
                   value={typeFilter}
@@ -455,14 +463,14 @@ export default function LeadsPage() {
               <table className="w-full text-sm">
                 <thead>
                   <tr className="border-b border-border">
-                    {["Tier", "Nombre", "Empresa", "Teléfono", "Email", "Cotización", "Equipo de interés", "Presupuesto", "Industria", "Fecha"].map(h => (
+                    {["Tier", "Nombre", "Empresa", "Ciudad", "Teléfono", "Email", "Cotización", "Equipo de interés", "Presupuesto", "Industria", "Fecha"].map(h => (
                       <th key={h} className="text-left px-4 py-3 text-fg-5 text-xs uppercase tracking-wider font-medium whitespace-nowrap">{h}</th>
                     ))}
                   </tr>
                 </thead>
                 <tbody>
-                  {loading && <tr><td colSpan={10} className="px-4 py-8 text-center text-fg-5">Cargando...</td></tr>}
-                  {!loading && filtered.length === 0 && <tr><td colSpan={10} className="px-4 py-8 text-center text-fg-5">Sin leads</td></tr>}
+                  {loading && <tr><td colSpan={11} className="px-4 py-8 text-center text-fg-5">Cargando...</td></tr>}
+                  {!loading && filtered.length === 0 && <tr><td colSpan={11} className="px-4 py-8 text-center text-fg-5">Sin leads</td></tr>}
                   {!loading && filtered.map(l => (
                     <tr
                       key={l.id}
@@ -480,6 +488,7 @@ export default function LeadsPage() {
                       </td>
                       <td className="px-4 py-3 text-fg font-medium">{l.name ?? "—"}</td>
                       <td className="px-4 py-3 text-fg-4">{l.company ?? "—"}</td>
+                      <td className="px-4 py-3 text-fg-4">{l.city ?? "—"}</td>
                       <td className="px-4 py-3 text-fg-4 font-mono text-xs">{l.phone_number ?? "—"}</td>
                       <td className="px-4 py-3 text-fg-4">{l.email ?? "—"}</td>
                       <td className="px-4 py-3">
