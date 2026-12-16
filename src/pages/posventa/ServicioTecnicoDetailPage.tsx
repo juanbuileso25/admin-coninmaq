@@ -187,12 +187,24 @@ export default function ServicioTecnicoDetailPage() {
 // ─── Tabs ───────────────────────────────────────────────────────────────────
 
 function InfoTab({ order }: { order: ServiceOrderDetail; onUpdated: (o: ServiceOrderDetail) => void }) {
+  const nav = useNavigate();
   const mi = order.machine_info ?? {};
   return (
     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
       <Card title="Cliente">
         <KV label="Cliente" value={order.client_name ?? "—"} />
         <KV label="Ubicación" value={order.location ?? "—"} />
+        {order.source_lead_id && (
+          <KV label="Origen" value={
+            <button
+              type="button"
+              onClick={() => nav(`/comercial/leads?open=${order.source_lead_id}`)}
+              className="text-blue-500 hover:text-blue-400 underline"
+            >
+              Lead #{order.source_lead_id} (Ivonne)
+            </button>
+          } />
+        )}
       </Card>
       <Card title="Equipo">
         <KV label="Marca / Modelo" value={[mi.brand, mi.model].filter(Boolean).join(" ") || "—"} />
@@ -851,7 +863,7 @@ function Card({ title, children }: { title: string; children: React.ReactNode })
   );
 }
 
-function KV({ label, value }: { label: string; value: string }) {
+function KV({ label, value }: { label: string; value: React.ReactNode }) {
   return (
     <div className="flex items-start justify-between gap-3">
       <span className="text-fg-5 text-xs">{label}</span>

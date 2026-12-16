@@ -559,6 +559,8 @@ export type ServiceOrderDetail = ServiceOrderListItem & {
   checklist_done: number;
   checklist_total: number;
   is_active: boolean;
+  source_lead_id: number | null;
+  source_session_id: string | null;
 };
 
 export type ServiceOrderCreate = {
