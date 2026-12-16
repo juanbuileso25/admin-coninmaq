@@ -2146,6 +2146,23 @@ export type RentalQuotationSendHistoryItem = {
   error: string | null;
 };
 
+export type LifeSheetSendRequest = {
+  recipient_emails: string[];
+  cc_emails?: string[];
+  subject?: string | null;
+  note?: string | null;
+};
+
+export type LifeSheetSendResponse = {
+  id: string;
+  machine_id: string;
+  sent_at: string;
+  recipient_emails: string[];
+  cc_emails: string[];
+  subject: string;
+  status: string;
+};
+
 export type RentalConditionsTemplate = {
   alquiler: string[];
   entrega: string[];
@@ -3101,6 +3118,24 @@ export const api = {
     },
     deleteMaintenanceAttachment: (id: string) => request<void>(`/rental/maintenance-attachments/${id}`, { method: "DELETE" }),
 
+    getLifeSheetPdf: async (machineId: string): Promise<Blob> => {
+      let token = getToken();
+      const opts: RequestInit = { method: "GET" };
+      let res = await doFetch(`/rental/machines/${machineId}/life-sheet-pdf`, opts, token);
+      if (res.status === 401) {
+        const newToken = await tryRefresh();
+        if (newToken) res = await doFetch(`/rental/machines/${machineId}/life-sheet-pdf`, opts, newToken);
+        else throw { status: 401, detail: "Sesión expirada" };
+      }
+      if (!res.ok) {
+        const body = await res.json().catch(() => ({}));
+        throw { status: res.status, detail: body.detail ?? "Error descargando el PDF" };
+      }
+      return res.blob();
+    },
+    sendLifeSheet: (machineId: string, data: LifeSheetSendRequest) =>
+      request<LifeSheetSendResponse>(`/rental/machines/${machineId}/life-sheet-send`, { method: "POST", body: JSON.stringify(data) }),
+
     reportsOverview: (date_from: string, date_to: string) =>
       request<RentalReportOverviewResponse>("/rental/reports/overview", {
         method: "POST", body: JSON.stringify({ date_from, date_to }),
@@ -3129,7 +3164,7 @@ export const api = {
       }
       return res.blob();
     },
-    reportSend: (data: { client_id?: string | null; client_name?: string | null; machine_ids: string[]; date_from: string; date_to: string; recipient_emails: string[]; cc_emails?: string[]; note?: string | null; reading_ids?: number[] | null; extra_items?: RentalReportExtraItem[] }) =>
+    reportSend: (data: { client_id?: string | null; client_name?: string | null; machine_ids: string[]; date_from: string; date_to: string; recipient_emails: string[]; cc_emails?: string[]; note?: string | null; reading_ids?: number[] | null; extra_items?: RentalReportExtraItem[]; include_life_sheet_machine_ids?: string[] }) =>
       request<RentalReportSendResponse>("/rental/reports/send", {
         method: "POST", body: JSON.stringify(data),
       }),

@@ -1,11 +1,14 @@
 import { useEffect, useState } from "react";
-import { Plus, Trash2, Paperclip, Wrench, Shield } from "lucide-react";
+import { Plus, Trash2, Paperclip, Wrench, Shield, FileDown, Send, Loader2 } from "lucide-react";
 import { api, type RentalMaintenanceResponse } from "../../services/api";
+import { toast } from "sonner";
 import MaintenanceModal from "./MaintenanceModal";
 import MaintenanceAttachmentsPopover from "./MaintenanceAttachmentsPopover";
+import LifeSheetSendModal from "./LifeSheetSendModal";
 
 interface Props {
   machineId: string;
+  machineTitle: string;
 }
 
 function formatDate(d: string): string {
@@ -18,12 +21,14 @@ function formatCOP(v: number | null): string {
   return new Intl.NumberFormat("es-CO", { style: "currency", currency: "COP", maximumFractionDigits: 0 }).format(v);
 }
 
-export default function RentalMaintenancesTab({ machineId }: Props) {
+export default function RentalMaintenancesTab({ machineId, machineTitle }: Props) {
   const [items, setItems] = useState<RentalMaintenanceResponse[]>([]);
   const [loading, setLoading] = useState(true);
   const [showModal, setShowModal] = useState(false);
   const [editing, setEditing] = useState<RentalMaintenanceResponse | null>(null);
   const [openAttachments, setOpenAttachments] = useState<string | null>(null);
+  const [downloadingPdf, setDownloadingPdf] = useState(false);
+  const [showSendModal, setShowSendModal] = useState(false);
 
   async function load() {
     setLoading(true);
@@ -42,18 +47,55 @@ export default function RentalMaintenancesTab({ machineId }: Props) {
     load();
   }
 
+  async function handleDownloadPdf() {
+    setDownloadingPdf(true);
+    try {
+      const blob = await api.rental.getLifeSheetPdf(machineId);
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `hoja-de-vida-${machineTitle.replace(/[^a-zA-Z0-9-_]/g, "_")}.pdf`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+    } catch (e: any) {
+      toast.error(e?.detail ?? "Error al descargar el PDF");
+    } finally {
+      setDownloadingPdf(false);
+    }
+  }
+
   return (
     <div className="space-y-4">
 
       <div className="flex items-center justify-between">
         <p className="text-fg-5 text-xs">Historial de intervenciones (preventivos cada 250h + correctivos según falla).</p>
-        <button
-          onClick={() => { setEditing(null); setShowModal(true); }}
-          className="flex items-center gap-2 bg-accent hover:bg-accent-light text-zinc-900 font-semibold
-                     text-xs uppercase tracking-wider px-3 py-2 transition-all hover:shadow-glow"
-        >
-          <Plus size={14} /> Nueva intervención
-        </button>
+        <div className="flex items-center gap-2">
+          <button
+            onClick={handleDownloadPdf}
+            disabled={downloadingPdf}
+            className="flex items-center gap-1.5 text-fg-3 border border-border hover:border-accent/50 hover:text-accent
+                       text-xs px-3 py-2 transition-all disabled:opacity-40"
+          >
+            {downloadingPdf ? <Loader2 size={13} className="animate-spin" /> : <FileDown size={13} />}
+            Descargar PDF
+          </button>
+          <button
+            onClick={() => setShowSendModal(true)}
+            className="flex items-center gap-1.5 text-fg-3 border border-border hover:border-accent/50 hover:text-accent
+                       text-xs px-3 py-2 transition-all"
+          >
+            <Send size={13} /> Enviar por correo
+          </button>
+          <button
+            onClick={() => { setEditing(null); setShowModal(true); }}
+            className="flex items-center gap-2 bg-accent hover:bg-accent-light text-zinc-900 font-semibold
+                       text-xs uppercase tracking-wider px-3 py-2 transition-all hover:shadow-glow"
+          >
+            <Plus size={14} /> Nueva intervención
+          </button>
+        </div>
       </div>
 
       <div className="bg-surface-2 border border-border overflow-hidden">
@@ -130,6 +172,15 @@ export default function RentalMaintenancesTab({ machineId }: Props) {
           maintenance={editing}
           onClose={() => setShowModal(false)}
           onSaved={() => { setShowModal(false); load(); }}
+        />
+      )}
+
+      {showSendModal && (
+        <LifeSheetSendModal
+          machineId={machineId}
+          machineTitle={machineTitle}
+          onClose={() => setShowSendModal(false)}
+          onSent={() => setShowSendModal(false)}
         />
       )}
     </div>
