@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { X, Loader2, Send, Plus, Trash2, RefreshCw, Tag, Copy } from "lucide-react";
+import { X, Loader2, Send, Plus, Trash2, RefreshCw, Tag, Copy, FileText, Eye } from "lucide-react";
 import { api, type RentalBillingConcept, type RentalReportExtraItem } from "../../services/api";
 import { toast } from "sonner";
 
@@ -120,6 +120,31 @@ export default function ReportPreviewModal({
   const [note, setNote] = useState("");
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  // Hoja de vida: por cada maquina del reporte, el usuario puede marcar si
+  // tambien se adjunta su hoja de vida en el mismo correo.
+  const [lifeSheetIds, setLifeSheetIds] = useState<Set<string>>(new Set());
+  const [viewingLifeSheet, setViewingLifeSheet] = useState<string | null>(null);
+
+  function toggleLifeSheet(machineId: string) {
+    setLifeSheetIds(prev => {
+      const next = new Set(prev);
+      next.has(machineId) ? next.delete(machineId) : next.add(machineId);
+      return next;
+    });
+  }
+
+  async function handleViewLifeSheet(machineId: string) {
+    setViewingLifeSheet(machineId);
+    try {
+      const blob = await api.rental.getLifeSheetPdf(machineId);
+      window.open(URL.createObjectURL(blob), "_blank");
+    } catch (e: any) {
+      toast.error(e?.detail ?? "Error al abrir la hoja de vida");
+    } finally {
+      setViewingLifeSheet(null);
+    }
+  }
 
   async function fetchPdf(items: ExtraRow[], isFirst = false) {
     if (isFirst) setLoading(true);
@@ -293,6 +318,7 @@ export default function ReportPreviewModal({
           machine_id: it.machine_id ?? null,
         })),
         reading_ids: readingIds ?? null,
+        include_life_sheet_machine_ids: Array.from(lifeSheetIds),
       });
       onSent();
     } catch (e: any) {
@@ -590,6 +616,39 @@ export default function ReportPreviewModal({
                   )}
                 </div>
               )}
+            </div>
+
+            {/* Hoja de vida: adjuntar junto con el reporte */}
+            <div className="border-t border-border pt-4">
+              <label className="text-[10px] uppercase tracking-wider text-fg-5 font-medium flex items-center gap-1.5 mb-2">
+                <FileText size={11} /> Incluir hoja de vida
+              </label>
+              <div className="space-y-1.5">
+                {machineIds.map(mid => (
+                  <div key={mid} className="flex items-center justify-between gap-2 bg-surface-3 border border-border px-2.5 py-1.5">
+                    <label className="flex items-center gap-2 text-xs text-fg-3 cursor-pointer flex-1 min-w-0">
+                      <input
+                        type="checkbox"
+                        checked={lifeSheetIds.has(mid)}
+                        onChange={() => toggleLifeSheet(mid)}
+                        className="accent-accent shrink-0"
+                      />
+                      <span className="truncate">Máquina {mid.slice(0, 8)}…</span>
+                    </label>
+                    {lifeSheetIds.has(mid) && (
+                      <button
+                        type="button"
+                        onClick={() => handleViewLifeSheet(mid)}
+                        disabled={viewingLifeSheet === mid}
+                        className="flex items-center gap-1 text-accent hover:text-accent-light text-[11px] shrink-0 disabled:opacity-40"
+                      >
+                        {viewingLifeSheet === mid ? <Loader2 size={11} className="animate-spin" /> : <Eye size={11} />}
+                        Ver
+                      </button>
+                    )}
+                  </div>
+                ))}
+              </div>
             </div>
 
             {error && (
