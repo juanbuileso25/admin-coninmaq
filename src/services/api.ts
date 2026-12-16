@@ -2561,9 +2561,10 @@ export const api = {
       request<{ sent: boolean; phone_number: string }>(`/bot/wa/send-document`, { method: "POST", body: JSON.stringify(data) }),
     sendDocument: (sessionId: string, data: { pdf_url: string; filename: string; caption?: string }) =>
       request<{ sent: boolean }>(`/bot/sessions/${sessionId}/send-document`, { method: "POST", body: JSON.stringify(data) }),
-    leads: (params?: { industry?: string; client_type?: string; tier?: string; lead_type?: string; search?: string; date_from?: string; date_to?: string; page?: number; page_size?: number }) => {
+    leads: (params?: { industry?: string; city?: string; client_type?: string; tier?: string; lead_type?: string; search?: string; date_from?: string; date_to?: string; page?: number; page_size?: number }) => {
       const qs = new URLSearchParams();
       if (params?.industry)    qs.set("industry",    params.industry);
+      if (params?.city)        qs.set("city",        params.city);
       if (params?.client_type) qs.set("client_type", params.client_type);
       if (params?.tier)        qs.set("tier",        params.tier);
       if (params?.lead_type)   qs.set("lead_type",   params.lead_type);

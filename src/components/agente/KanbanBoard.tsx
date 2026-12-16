@@ -1,6 +1,6 @@
 import { useRef, useState, useEffect, useCallback } from "react";
 import { toast } from "sonner";
-import { Clock, Building2, Phone, Briefcase, FileText, GripVertical, ChevronDown, Globe, Trash2, AlertTriangle, CheckCircle2, DollarSign, MessageSquare, Target } from "lucide-react";
+import { Clock, Building2, Phone, Briefcase, FileText, GripVertical, ChevronDown, Globe, Trash2, AlertTriangle, CheckCircle2, DollarSign, MessageSquare, Target, MapPin } from "lucide-react";
 import {
   api,
   type BotLeadResponse,
@@ -516,11 +516,14 @@ function KanbanCard({ lead, onMoveStage, onDragStart, onTouchOver, onClick, onDe
           // equipment_interest aqui arriba — ya aparece abajo con foto y codigo.
           const hasQuotationPreview = (lead.latest_quotation?.machines_preview?.length ?? 0) > 0;
           const showEquipment = !hasQuotationPreview && !!lead.equipment_interest;
-          if (!lead.phone_number && !showEquipment) return null;
+          if (!lead.phone_number && !showEquipment && !lead.city) return null;
           return (
             <div className="flex items-center gap-3 text-[11px] text-fg-5">
               {lead.phone_number && (
                 <span className="flex items-center gap-1"><Phone size={10} />{lead.phone_number}</span>
+              )}
+              {lead.city && (
+                <span className="flex items-center gap-1 truncate"><MapPin size={10} />{lead.city}</span>
               )}
               {showEquipment && (
                 <span className="flex items-center gap-1 truncate"><Briefcase size={10} />{lead.equipment_interest}</span>
