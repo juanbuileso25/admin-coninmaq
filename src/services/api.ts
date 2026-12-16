@@ -710,6 +710,26 @@ export type LeadStageHistoryResponse = {
   created_at: string;
 };
 
+export type LeadTypeHistoryResponse = {
+  id: number;
+  lead_id: number;
+  from_type: string | null;
+  to_type: string;
+  changed_by: string;
+  note: string | null;
+  created_at: string;
+};
+
+export const LEAD_TYPE_LABELS: Record<string, string> = {
+  maquinaria:        "Maquinaria nueva",
+  maquinaria_usada:  "Maquinaria usada",
+  alquiler:          "Alquiler",
+  repuestos:         "Repuestos",
+  servicio:          "Servicio",
+  garantia:          "Garantía",
+  pqrs:              "PQRS",
+};
+
 export type PipelineColumnResponse = {
   stage: PipelineStage;
   leads: BotLeadResponse[];
@@ -885,6 +905,7 @@ export type BotLeadResponse = {
   email: string | null;
   company: string | null;
   client_type: string;
+  lead_type: string;
   equipment_interest: string | null;
   timeline: string | null;
   industry: string | null;
@@ -2623,6 +2644,8 @@ export const api = {
       request<BotLeadResponse>(`/bot/leads/${leadId}`),
     leadStageHistory: (leadId: number) =>
       request<LeadStageHistoryResponse[]>(`/bot/leads/${leadId}/stage-history`),
+    leadTypeHistory: (leadId: number) =>
+      request<LeadTypeHistoryResponse[]>(`/bot/leads/${leadId}/lead-type-history`),
     // Shims legacy — delegan al namespace traceability con entity_type='bot_lead'
     leadNotes: (leadId: number) =>
       request<NoteResponse[]>(`/traceability/bot_lead/${leadId}/notes`),
