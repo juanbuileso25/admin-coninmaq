@@ -12,6 +12,7 @@ import {
   type AdvisorProfileCreate,
   type AdvisorProfileUpdate,
   type AdvisorTeam,
+  type UserResponse,
 } from "../../services/api";
 
 
@@ -304,11 +305,34 @@ function AsesorFormModal({
   const [name, setName]       = useState(initial?.name ?? "");
   const [phone, setPhone]     = useState(initial?.phone ?? "");
   const [email, setEmail]     = useState(initial?.email ?? "");
+  const [userId, setUserId]   = useState<string>(initial?.user_id ?? "");
+  const [users, setUsers]     = useState<UserResponse[]>([]);
+  const [usersLoading, setUsersLoading] = useState(true);
   const [teams, setTeams]     = useState<AdvisorTeam[]>(initial?.teams ?? []);
   const [maxCap, setMaxCap]   = useState<number>(initial?.max_capacity ?? 15);
   const [isActive, setIsActive] = useState(initial?.is_active ?? true);
   const [notes, setNotes]     = useState(initial?.notes ?? "");
   const [saving, setSaving]   = useState(false);
+
+  useEffect(() => {
+    api.users.list()
+      .then(setUsers)
+      .catch(() => { /* el combo queda vacío; el form sigue usable a mano */ })
+      .finally(() => setUsersLoading(false));
+  }, []);
+
+  // Al elegir un usuario del sistema, autocompleta nombre y correo. El
+  // asesor puede seguir editándolos a mano después — es solo un atajo,
+  // no un vínculo de solo-lectura.
+  const pickUser = (id: string) => {
+    setUserId(id);
+    if (!id) return;
+    const u = users.find(x => x.id === id);
+    if (u) {
+      setName(`${u.first_name} ${u.last_name}`.trim());
+      setEmail(u.email);
+    }
+  };
 
   const toggleTeam = (t: AdvisorTeam) => {
     setTeams(prev => prev.includes(t) ? prev.filter(x => x !== t) : [...prev, t]);
@@ -328,6 +352,7 @@ function AsesorFormModal({
           name: name.trim(),
           phone: normalizedPhone,
           email: email.trim() || null,
+          user_id: userId || null,
           teams,
           max_capacity: maxCap,
           is_active: isActive,
@@ -339,6 +364,7 @@ function AsesorFormModal({
           name: name.trim(),
           phone: normalizedPhone,
           email: email.trim() || null,
+          user_id: userId || null,
           teams,
           max_capacity: maxCap,
           is_active: isActive,
@@ -367,6 +393,26 @@ function AsesorFormModal({
         </div>
 
         <div className="flex-1 overflow-y-auto p-5 space-y-4">
+          <Field label="Vincular a usuario del sistema (opcional)">
+            <select
+              value={userId}
+              onChange={e => pickUser(e.target.value)}
+              disabled={usersLoading}
+              className="w-full bg-surface-3 border border-border text-fg px-2 py-2 text-sm outline-none focus:border-accent disabled:opacity-50"
+            >
+              <option value="">— Ninguno, escribir a mano —</option>
+              {users.map(u => (
+                <option key={u.id} value={u.id}>
+                  {u.first_name} {u.last_name} — {u.email}
+                </option>
+              ))}
+            </select>
+            <p className="text-fg-6 text-[10px] mt-1">
+              Autocompleta nombre y correo desde la cuenta elegida — podés editarlos igual después.
+              El teléfono de WhatsApp del asesor siempre se escribe aparte.
+            </p>
+          </Field>
+
           <div className="grid grid-cols-2 gap-3">
             <Field label="Nombre completo *">
               <input value={name} onChange={e => setName(e.target.value)} placeholder="Carlos Gómez"
