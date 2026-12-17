@@ -1061,6 +1061,8 @@ export type BotQuotationResponse = {
   spare_part_request_status?: string | null;
   created_by_id?: string | null;
   created_by_name?: string | null;
+  advisor_id?: number | null;
+  advisor_name?: string | null;
 };
 
 export type ManualQuotationItem = {
