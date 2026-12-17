@@ -3,7 +3,7 @@ import { X, Plus, Trash2, Loader2, Search, UserCheck, Clock, Paperclip, Upload }
 import PhoneInput from "../ui/PhoneInput";
 import Select from "../ui/Select";
 import { toast } from "sonner";
-import { api, type BotLeadResponse, type ClientResponse, type LeadChannelResponse, type MachineResponse, type ManualQuotationResponse, type QuotationEmailAttachment } from "../../services/api";
+import { api, type BotLeadResponse, type ClientResponse, type LeadChannelResponse, type LeadScoreResponse, type MachineResponse, type ManualQuotationResponse, type QuotationEmailAttachment } from "../../services/api";
 
 const COP = (n: number) => `$${n.toLocaleString("es-CO")}`;
 const parseCOP = (s: string) => parseInt(s.replace(/\D/g, ""), 10) || 0;
@@ -44,6 +44,13 @@ interface PrefillLead {
   address?:      string | null;
   machine_code?: string | null;
   num_units?:    number | null;
+  // Calificación ya existente — si viene, no se vuelve a pedir (ver
+  // leadAlreadyQualified). Quien abre el drawer desde una pantalla que ya
+  // muestra el lead (LeadScorePage, LeadDetailDrawer) ya tiene estos datos
+  // a mano, así que no tiene sentido re-pedirlos.
+  num_machines?: number | null;
+  role?:         string | null;
+  score?:        LeadScoreResponse | null;
 }
 
 interface Props {
@@ -231,6 +238,19 @@ export default function NuevaCotizacionDrawer({ open, onClose, onCreated, prefil
       if (prefill.company) setEmpresa(prefill.company);
       if (prefill.tax_id)  setTaxId(prefill.tax_id);
       if (prefill.address) setAddress(prefill.address);
+      if (prefill.num_machines != null) setNumMachinesFleet(String(prefill.num_machines));
+      if (prefill.role)    setClientRole(prefill.role);
+      // Si ya viene con score, no se vuelve a pedir calificación (ver
+      // leadAlreadyQualified) — solo se usan los 3 campos que lee esa
+      // sección, no hace falta un BotLeadResponse completo.
+      if (prefill.score) {
+        setSelectedLead({
+          id: prefill.lead_id,
+          score: prefill.score,
+          num_machines: prefill.num_machines ?? null,
+          role: prefill.role ?? null,
+        } as BotLeadResponse);
+      }
     }
   }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -389,6 +409,12 @@ export default function NuevaCotizacionDrawer({ open, onClose, onCreated, prefil
     if (items.length === 0) return toast.error("Agrega al menos un equipo");
     // Canal obligatorio sólo cuando se crea un lead nuevo (sin lead_id previo)
     if (!prefill?.lead_id && !channelId) return toast.error("Elegí el canal de origen del lead");
+    // Calificación obligatoria — si el lead ya tiene score (y no se forzó
+    // recalcular) no hace falta pedirla de nuevo, ya existe.
+    if (!leadAlreadyQualified && !qualifyReady) {
+      setShowQualify(true);
+      return toast.error("Completa la calificación del lead (máquinas en su flota y rol del contacto) para poder generar la cotización");
+    }
 
     setSubmitting(true);
     try {
@@ -977,11 +1003,12 @@ export default function NuevaCotizacionDrawer({ open, onClose, onCreated, prefil
                       <div>
                         <h3 className="text-fg-4 text-xs font-semibold uppercase tracking-wider">
                           {forceRecalify ? "Recalcular calificación" : "Calificación del lead"}
+                          <span className="text-red-400 normal-case font-normal ml-1">(obligatorio)</span>
                         </h3>
                         <p className="text-fg-6 text-[11px] mt-0.5">
                           {qualifyReady
                             ? <span className="text-emerald-400">✓ Se calculará el tier automáticamente</span>
-                            : "Completa los 2 campos para calificar el lead"}
+                            : "Completa los 2 campos para poder generar la cotización"}
                         </p>
                       </div>
                       <span className={`text-fg-5 group-hover:text-fg transition-transform ${showQualify ? "rotate-180" : ""}`}>▾</span>
