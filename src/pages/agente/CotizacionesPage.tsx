@@ -9,12 +9,6 @@ import { toast } from "sonner";
 
 const COP = (n: number) => `$${n.toLocaleString("es-CO")}`;
 
-const DELIVERY_LABELS: Record<string, string> = {
-  chat:   "Solo link",
-  email:  "Email",
-  ambas:  "Email + link",
-};
-
 const PIPELINE_STAGE_COLORS: Record<string, string> = {
   interesado:           "bg-sky-500/15 text-sky-400 border-sky-500/30",
   contactado:           "bg-indigo-500/15 text-indigo-400 border-indigo-500/30",
@@ -279,7 +273,7 @@ export default function CotizacionesPage() {
             <table className="w-full text-sm min-w-[1400px]">
               <thead>
                 <tr className="border-b border-border">
-                  {["N° Cotización", "Cliente", "Subtotal", "IVA", "Total", "Entrega", "Link visto", "Estado", "Creado por", "Vence", "Fecha", "PDF", "Web", ""].map(h => (
+                  {["N° Cotización", "Cliente", "Subtotal", "IVA", "Total", "Link visto", "Estado", "Creado por", "Vence", "Fecha", "PDF", "Web", ""].map(h => (
                     <th key={h} className="text-left px-4 py-3 text-fg-5 text-xs uppercase tracking-wider font-medium whitespace-nowrap">{h}</th>
                   ))}
                 </tr>
@@ -338,7 +332,6 @@ export default function CotizacionesPage() {
                         </>
                       )}
                     </td>
-                    <td className="px-4 py-3 text-fg-4">{DELIVERY_LABELS[q.delivery_mode] ?? q.delivery_mode}</td>
                     <td className="px-4 py-3">
                       {clickEvent ? (
                         <div
