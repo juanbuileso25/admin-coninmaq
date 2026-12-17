@@ -362,7 +362,9 @@ export default function CotizacionesPage() {
                       )}
                     </td>
                     <td className="px-4 py-3 text-fg-4 text-xs whitespace-nowrap">
-                      {q.created_by_name || <span className="text-fg-6">—</span>}
+                      {q.created_by_id
+                        ? q.created_by_name
+                        : <span className="text-accent" title="Generada automáticamente por el bot, sin admin autenticado">🤖 Ivonne</span>}
                     </td>
                     <td className="px-4 py-3 text-fg-5 text-xs whitespace-nowrap">
                       {q.expires_at ? new Date(q.expires_at).toLocaleDateString("es-CO") : "—"}
