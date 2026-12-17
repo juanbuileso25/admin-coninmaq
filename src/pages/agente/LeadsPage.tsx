@@ -507,7 +507,7 @@ export default function LeadsPage() {
                         )}
                       </td>
                       <td className="px-4 py-3 text-fg-4">{l.equipment_interest ?? "—"}</td>
-                      <td className="px-4 py-3 text-fg-4">{l.budget_text ? `${l.budget_text} (${COP(l.budget_value)})` : "—"}</td>
+                      <td className="px-4 py-3 text-fg-4">{l.budget_text || (l.budget_value ? COP(l.budget_value) : null) || "—"}</td>
                       <td className="px-4 py-3 text-fg-4">{l.industry ?? "—"}</td>
                       <td className="px-4 py-3 text-fg-5 text-xs whitespace-nowrap">
                         {new Date(l.created_at).toLocaleDateString("es-CO")}
