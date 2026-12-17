@@ -131,6 +131,9 @@ export default function LeadScorePage() {
           tax_id:       lead.rut_nit,
           address:      lead.rut_direccion,
           machine_code: lead.score?.product_code ?? null,
+          num_machines: lead.num_machines,
+          role:         lead.role,
+          score:        lead.score,
         } : undefined}
       />
 

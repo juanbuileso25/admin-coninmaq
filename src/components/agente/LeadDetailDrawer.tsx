@@ -295,6 +295,9 @@ export default function LeadDetailDrawer({ lead, onClose, onStageChanged }: Prop
           tax_id:    lead.rut_nit ?? undefined,
           address:   lead.rut_direccion ?? undefined,
           num_units: lead.num_units ?? undefined,
+          num_machines: lead.num_machines,
+          role:         lead.role,
+          score:        lead.score,
         }}
       />
 
