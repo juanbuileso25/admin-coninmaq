@@ -1,6 +1,7 @@
 import { useEffect, useRef } from "react";
 import { Bot, User, Headphones } from "lucide-react";
 import type { BotMessageResponse } from "../../services/api";
+export { detectBotName } from "../../utils/botSession";
 
 // ── Colores fijos para el área de chat (dark-only) ────────────────────────────
 const C = {
@@ -24,6 +25,7 @@ const C = {
 };
 
 // ── Helpers ────────────────────────────────────────────────────────────────────
+
 function getDateKey(d: string) {
   return new Date(d).toLocaleDateString("es-CO");
 }
@@ -168,10 +170,12 @@ export function ChatBubble({
   msg,
   isFirst,
   isLast,
+  botName = "Asistente",
 }: {
   msg: BotMessageResponse;
   isFirst: boolean;
   isLast: boolean;
+  botName?: string;
 }) {
   const isUser    = msg.role === "usuario" || msg.role === "user";
   const isAdvisor = msg.role === "advisor";
@@ -192,7 +196,7 @@ export function ChatBubble({
           className="text-[10px] font-semibold uppercase tracking-wider px-1"
           style={{ color: isUser ? C.userLabel : isAdvisor ? C.advisorLabel : C.botLabel }}
         >
-          {isUser ? "Cliente" : isAdvisor ? "Asesor" : "Coni"}
+          {isUser ? "Cliente" : isAdvisor ? "Asesor" : botName}
         </span>
       )}
 
@@ -225,7 +229,7 @@ export function ChatBubble({
 }
 
 // ── Grupo de mensajes del mismo rol ───────────────────────────────────────────
-export function ChatMessageGroup({ messages }: { messages: BotMessageResponse[] }) {
+export function ChatMessageGroup({ messages, botName = "Asistente" }: { messages: BotMessageResponse[]; botName?: string }) {
   const role    = messages[0].role;
   const isUser  = role === "usuario" || role === "user";
   const isRight = !isUser;
@@ -256,6 +260,7 @@ export function ChatMessageGroup({ messages }: { messages: BotMessageResponse[] 
             msg={msg}
             isFirst={i === 0}
             isLast={i === messages.length - 1}
+            botName={botName}
           />
         ))}
       </div>
@@ -264,7 +269,7 @@ export function ChatMessageGroup({ messages }: { messages: BotMessageResponse[] 
 }
 
 // ── ChatViewer (solo lectura) ──────────────────────────────────────────────────
-export default function ChatViewer({ messages }: { messages: BotMessageResponse[] }) {
+export default function ChatViewer({ messages, botName = "Asistente" }: { messages: BotMessageResponse[]; botName?: string }) {
   const bottomRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -322,7 +327,7 @@ export default function ChatViewer({ messages }: { messages: BotMessageResponse[
             </span>
           </div>
         ) : (
-          <ChatMessageGroup key={`g${i}`} messages={item.messages} />
+          <ChatMessageGroup key={`g${i}`} messages={item.messages} botName={botName} />
         )
       )}
       <div ref={bottomRef} />
