@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import {
-  Plus, Search, FileText, Image, CheckCircle2, Circle,
+  Plus, Search, CheckCircle2, Circle,
   PencilLine, ChevronDown, ChevronUp, Truck, PackageCheck, PackageX, FolderCheck,
   Download, FileDown,
 } from "lucide-react";
@@ -10,15 +10,9 @@ import { type MachineInfoResponse } from "../../services/api";
 import StatCard from "../../components/StatCard";
 import MachineInfoDrawer from "../../components/comercio-exterior/MachineInfoDrawer";
 import CartaTrasladoModal from "../../components/comercio-exterior/CartaTrasladoModal";
+import { DOCUMENT_SLOTS } from "../../utils/documentSlots";
 
-const DOCUMENT_SLOTS = [
-  { key: "lonking_contract",       label: "Contrato Lonking",           icon: FileText },
-  { key: "gps_certificate",        label: "Certificado GPS",            icon: FileText },
-  { key: "runt_registration",      label: "Registro RUNT",              icon: FileText },
-  { key: "import_declaration_doc", label: "Declaración de Importación", icon: FileText },
-  { key: "machine_plate_photo",    label: "Foto Plaqueta Máquina",      icon: Image    },
-  { key: "engine_plate_photo",     label: "Foto Plaqueta Motor",        icon: Image    },
-] as const;
+const TOTAL_DOCS = DOCUMENT_SLOTS.length;
 
 function formatDate(dateStr: string | null) {
   if (!dateStr) return "—";
@@ -65,8 +59,8 @@ function MachineCard({
           <p className="text-fg text-sm font-medium">{machine.brand} {machine.model} {machine.model_year ? `· ${machine.model_year}` : ""}</p>
           {machine.category && <p className="text-fg-5 text-xs">{machine.category}</p>}
           <div className="flex items-center gap-1.5 mt-1">
-            <span className={`text-xs font-medium ${docsCount === 6 ? "text-green-400" : docsCount > 0 ? "text-yellow-400" : "text-fg-6"}`}>
-              {docsCount}/6 docs
+            <span className={`text-xs font-medium ${docsCount === TOTAL_DOCS ? "text-green-400" : docsCount > 0 ? "text-yellow-400" : "text-fg-6"}`}>
+              {docsCount}/{TOTAL_DOCS} docs
             </span>
             <div className="flex gap-0.5">
               {DOCUMENT_SLOTS.map((s) => (
@@ -207,8 +201,8 @@ function MachineRow({
         </td>
         <td className="px-4 py-3">
           <div className="flex items-center gap-1.5">
-            <span className={`text-xs font-medium ${docsCount === 6 ? "text-green-400" : docsCount > 0 ? "text-yellow-400" : "text-fg-6"}`}>
-              {docsCount}/6
+            <span className={`text-xs font-medium ${docsCount === TOTAL_DOCS ? "text-green-400" : docsCount > 0 ? "text-yellow-400" : "text-fg-6"}`}>
+              {docsCount}/{TOTAL_DOCS}
             </span>
             <div className="flex gap-0.5">
               {DOCUMENT_SLOTS.map((s) => (
@@ -332,7 +326,7 @@ export default function InfoMaquinasPage() {
   const total    = machines.length;
   const active   = machines.filter((m) => m.is_active).length;
   const inactive = total - active;
-  const allDocs  = machines.filter((m) => m.documents.filter((d) => d.is_active).length === 6).length;
+  const allDocs  = machines.filter((m) => m.documents.filter((d) => d.is_active).length === TOTAL_DOCS).length;
 
   const openCreate = () => { setEditing(null); setDrawerOpen(true); };
   const openEdit   = (m: MachineInfoResponse) => { setEditing(m); setDrawerOpen(true); };
