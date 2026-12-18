@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import {
-  ArrowLeft, Bot, BotOff, Send, RefreshCw,
+  ArrowLeft, Bot, BotOff, Send, RefreshCw, Info, X,
   Mail, MapPin, Briefcase, Megaphone, Tag, Wallet, FileText, ExternalLink,
 } from "lucide-react";
 import { toast } from "sonner";
@@ -9,6 +9,7 @@ import { api, type BotSessionDetail, type BotMessageResponse } from "../../servi
 import { useAbility } from "../../context/AbilityContext";
 import { ChatMessageGroup, detectBotName } from "../../components/agente/ChatViewer";
 import SessionAvatar from "../../components/agente/SessionAvatar";
+import { CHAT_COLORS as C } from "../../utils/chatTheme";
 import {
   PHASE_LABELS, VERTICAL_LABELS, ACTIVITY_LABELS, CHANNEL_LABELS,
 } from "../../utils/botSession";
@@ -105,6 +106,7 @@ export default function SesionDetailPage() {
   const [message, setMessage]   = useState("");
   const [sending, setSending]   = useState(false);
   const [toggling, setToggling] = useState(false);
+  const [showInfo, setShowInfo] = useState(true);
 
   const bottomRef  = useRef<HTMLDivElement>(null);
   const abortRef   = useRef<AbortController | null>(null);
@@ -257,7 +259,10 @@ export default function SesionDetailPage() {
 
   if (loading) {
     return (
-      <div className="flex items-center justify-center h-64 text-fg-5">
+      <div
+        className="flex items-center justify-center h-full rounded-xl text-sm"
+        style={{ backgroundColor: C.bg, color: C.textSecondary, border: "1px solid rgba(127,127,127,0.25)" }}
+      >
         Cargando conversación...
       </div>
     );
@@ -293,74 +298,92 @@ export default function SesionDetailPage() {
   }
 
   return (
-    <div className="flex flex-col gap-4 h-full">
+    <div
+      className="flex flex-col h-full rounded-xl overflow-hidden"
+      style={{ border: "1px solid rgba(127,127,127,0.25)" }}
+    >
 
-      {/* Header */}
-      <div className="flex items-start justify-between gap-4 flex-wrap">
-        <div className="flex items-center gap-3 min-w-0">
+      {/* Header — una sola barra oscura, como la cabecera de un chat de WhatsApp */}
+      <div
+        className="flex items-center justify-between gap-2 px-2 py-2 flex-shrink-0"
+        style={{ backgroundColor: C.panel, borderBottom: `1px solid ${C.divider}` }}
+      >
+        <div className="flex items-center gap-1 min-w-0 flex-1">
           <button
             onClick={() => navigate("/agente/sesiones")}
-            className="flex items-center justify-center w-8 h-8 border border-border text-fg-5 hover:text-fg hover:bg-surface-3 transition-colors flex-shrink-0"
+            title="Volver"
+            className="flex items-center justify-center w-9 h-9 rounded-full flex-shrink-0 hover:bg-[#182229] transition-colors"
+            style={{ color: C.textSecondary }}
           >
-            <ArrowLeft size={15} />
+            <ArrowLeft size={18} />
           </button>
-          <SessionAvatar sessionId={session.session_id} name={clientInfo.displayName} size={44} />
-          <div className="min-w-0">
-            <div className="flex items-center gap-2 min-w-0">
-              <h1 className="text-fg font-bold text-xl truncate">
-                {clientInfo.displayName ?? session.session_id}
-              </h1>
-              <span className="text-[10px] text-fg-6 border border-border rounded-sm px-1.5 py-0.5 flex-shrink-0">
-                {botName}
-              </span>
+
+          <button
+            onClick={() => setShowInfo(v => !v)}
+            title="Ver datos del contacto"
+            className="flex items-center gap-3 min-w-0 flex-1 text-left rounded-lg px-2 py-1 hover:bg-[#182229] transition-colors"
+          >
+            <SessionAvatar sessionId={session.session_id} name={clientInfo.displayName} size={40} />
+            <div className="min-w-0">
+              <div className="flex items-center gap-2 min-w-0">
+                <span className="font-semibold text-[15px] truncate" style={{ color: C.textPrimary }}>
+                  {clientInfo.displayName ?? session.session_id}
+                </span>
+                <span
+                  className="text-[9px] font-bold px-1.5 py-0.5 rounded flex-shrink-0"
+                  style={{ backgroundColor: "#0b2b24", color: C.accent }}
+                >
+                  {botName}
+                </span>
+              </div>
+              <p className="text-xs truncate" style={{ color: C.textSecondary }}>
+                {PHASE_LABELS[session.phase] ?? session.phase}
+              </p>
             </div>
-            <p className="text-fg-5 text-sm mt-0.5">
-              {PHASE_LABELS[session.phase] ?? session.phase}
-              {session.phone_number && (
-                <>
-                  {" · "}
-                  <span className="font-mono">{session.phone_number}</span>
-                </>
-              )}
-            </p>
-          </div>
+          </button>
         </div>
 
-        <div className="flex items-center gap-2 flex-shrink-0">
+        <div className="flex items-center gap-1 flex-shrink-0">
           <button
             onClick={() => load()}
-            className="flex items-center gap-1.5 px-3 py-2 border border-border text-fg-5 hover:text-fg hover:bg-surface-3 text-sm transition-colors"
+            title="Actualizar"
+            className="flex items-center justify-center w-9 h-9 rounded-full hover:bg-[#182229] transition-colors"
+            style={{ color: C.textSecondary }}
           >
-            <RefreshCw size={13} />
-            <span className="hidden sm:inline">Actualizar</span>
+            <RefreshCw size={16} />
           </button>
           {canUpdate && (
             <button
               onClick={toggleBot}
               disabled={toggling}
-              className={`flex items-center gap-2 px-4 py-2 text-sm font-medium transition-colors ${
+              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium transition-colors ${
                 session.bot_active
                   ? "bg-amber-500/15 border border-amber-500/40 text-amber-400 hover:bg-amber-500/25"
                   : "bg-emerald-500/15 border border-emerald-500/40 text-emerald-400 hover:bg-emerald-500/25"
               }`}
             >
               {session.bot_active
-                ? <><BotOff size={14} /> <span className="hidden sm:inline">Pausar bot</span></>
-                : <><Bot    size={14} /> <span className="hidden sm:inline">Reactivar bot</span></>
+                ? <><BotOff size={13} /> <span className="hidden sm:inline">Pausar</span></>
+                : <><Bot    size={13} /> <span className="hidden sm:inline">Reactivar</span></>
               }
             </button>
           )}
+          <button
+            onClick={() => setShowInfo(v => !v)}
+            title="Datos del contacto"
+            className="hidden lg:flex items-center justify-center w-9 h-9 rounded-full hover:bg-[#182229] transition-colors flex-shrink-0"
+            style={{ color: showInfo ? C.accent : C.textSecondary }}
+          >
+            <Info size={17} />
+          </button>
         </div>
       </div>
 
-      {/* Main — chat + sidebar */}
-      <div className="flex flex-col lg:flex-row gap-4 flex-1 min-h-0 overflow-hidden">
+      {/* Cuerpo — chat + panel de info, misma superficie oscura de principio a fin */}
+      <div className="flex flex-col lg:flex-row flex-1 min-h-0 overflow-hidden">
 
         {/* Chat */}
-        <div
-          className="flex-1 flex flex-col border border-border min-h-0 lg:min-h-[400px] overflow-hidden"
-          style={{ backgroundColor: "#0b1014" }}
-        >
+        <div className="flex-1 flex flex-col min-h-0 lg:min-h-[400px]" style={{ backgroundColor: C.bg }}>
           {/* Banner bot pausado */}
           {!session.bot_active && (
             <div className="flex items-center gap-2 px-4 py-2 bg-amber-500/10 border-b border-amber-500/20 text-amber-400 text-xs font-medium flex-shrink-0">
@@ -377,7 +400,7 @@ export default function SesionDetailPage() {
                   <div key={`d${i}`} className="flex justify-center my-1">
                     <span
                       className="text-[11px] px-3 py-1 rounded-full"
-                      style={{ backgroundColor: "#182229", color: "#8696a0" }}
+                      style={{ backgroundColor: C.datePill, color: C.dateTxt }}
                     >
                       {item.label}
                     </span>
@@ -393,13 +416,13 @@ export default function SesionDetailPage() {
           {/* Input */}
           {canUpdate && (
             <div
-              className="border-t border-white/5 p-3 flex gap-2 flex-shrink-0"
-              style={{ backgroundColor: "#111b21" }}
+              className="p-3 flex gap-2 flex-shrink-0"
+              style={{ backgroundColor: C.panel, borderTop: `1px solid ${C.divider}` }}
             >
               <textarea
                 rows={2}
-                className="flex-1 text-[#e9edef] text-sm px-3 py-2 resize-none outline-none placeholder:text-[#8696a0] rounded-sm"
-                style={{ backgroundColor: "#2a3942", border: "none" }}
+                className="flex-1 text-sm px-3 py-2 resize-none outline-none rounded-lg"
+                style={{ backgroundColor: C.composerInput, border: "none", color: C.textPrimary }}
                 placeholder={
                   session.bot_active
                     ? "El bot está activo — pausa el bot para escribir al cliente."
@@ -413,7 +436,8 @@ export default function SesionDetailPage() {
               <button
                 onClick={sendMessage}
                 disabled={sending || !message.trim() || session.bot_active}
-                className="px-4 bg-accent text-black font-semibold hover:bg-accent/90 disabled:opacity-40 disabled:cursor-not-allowed transition-colors rounded-sm"
+                className="w-11 flex-shrink-0 flex items-center justify-center font-semibold disabled:opacity-40 disabled:cursor-not-allowed transition-colors rounded-full"
+                style={{ backgroundColor: C.accent, color: "#0b1014" }}
               >
                 <Send size={15} />
               </button>
@@ -421,102 +445,143 @@ export default function SesionDetailPage() {
           )}
         </div>
 
-        {/* Sidebar */}
-        <div className="lg:w-72 xl:w-80 lg:flex-shrink-0 lg:overflow-y-auto lg:max-h-full flex flex-col gap-3">
-
-          {/* Estado */}
-          <div className="bg-surface-2 border border-border p-4 space-y-3">
-            <p className="text-fg-5 text-xs uppercase tracking-wider font-semibold">Estado</p>
-            <div className="space-y-2 text-sm">
-              <Row label="Bot" value={
-                session.bot_active
-                  ? <span className="text-emerald-400 flex items-center gap-1"><Bot size={12} /> Activo</span>
-                  : <span className="text-amber-400 flex items-center gap-1"><BotOff size={12} /> Pausado</span>
-              } />
-              <Row label="Sesión"  value={session.is_active ? "Abierta" : "Cerrada"} />
-              <Row label="Fase"    value={PHASE_LABELS[session.phase] ?? session.phase} />
-              {session.accumulated_products.length > 0 && (
-                <Row label="Equipos" value={String(session.accumulated_products.length)} />
-              )}
+        {/* Panel de datos del contacto — colapsable, misma superficie oscura del header */}
+        {showInfo && (
+          <div
+            className="w-full lg:w-80 xl:w-96 lg:flex-shrink-0 flex flex-col overflow-y-auto"
+            style={{ backgroundColor: C.panel, borderLeft: `1px solid ${C.divider}`, borderTop: `1px solid ${C.divider}` }}
+          >
+            <div
+              className="flex items-center justify-between px-4 py-3 flex-shrink-0 lg:hidden"
+              style={{ borderBottom: `1px solid ${C.divider}` }}
+            >
+              <span className="text-sm font-semibold" style={{ color: C.textPrimary }}>Datos del contacto</span>
+              <button
+                onClick={() => setShowInfo(false)}
+                className="w-7 h-7 flex items-center justify-center rounded-full hover:bg-[#1f2c34] transition-colors"
+                style={{ color: C.textSecondary }}
+              >
+                <X size={16} />
+              </button>
             </div>
-          </div>
 
-          {/* Cliente — campos resueltos según el bot que llevó la conversación */}
-          {clientInfo.rows.length > 0 && (
-            <div className="bg-surface-2 border border-border p-4 space-y-3">
-              <p className="text-fg-5 text-xs uppercase tracking-wider font-semibold">Cliente</p>
-              <div className="space-y-2.5 text-sm">
+            {/* Avatar grande + nombre + teléfono + estado — como el panel de info de un contacto */}
+            <div
+              className="flex flex-col items-center gap-2 px-4 py-6 flex-shrink-0"
+              style={{ borderBottom: `1px solid ${C.divider}` }}
+            >
+              <SessionAvatar sessionId={session.session_id} name={clientInfo.displayName} size={88} />
+              <div className="text-center mt-1">
+                <p className="font-semibold text-base" style={{ color: C.textPrimary }}>
+                  {clientInfo.displayName ?? session.session_id}
+                </p>
+                {session.phone_number && (
+                  <p className="font-mono text-xs mt-0.5" style={{ color: C.textSecondary }}>
+                    {session.phone_number}
+                  </p>
+                )}
+              </div>
+              <div className="flex items-center gap-3 mt-1.5 text-xs">
+                <span className="flex items-center gap-1.5" style={{ color: C.textSecondary }}>
+                  <span
+                    className="w-2 h-2 rounded-full flex-shrink-0"
+                    style={{ backgroundColor: session.bot_active ? C.accent : "#f0b429" }}
+                  />
+                  {session.bot_active ? "Bot activo" : "Bot pausado"}
+                </span>
+                <span className="flex items-center gap-1.5" style={{ color: C.textSecondary }}>
+                  <span
+                    className="w-2 h-2 rounded-full flex-shrink-0"
+                    style={{ backgroundColor: session.is_active ? C.accent : "#6b7280" }}
+                  />
+                  {session.is_active ? "Sesión abierta" : "Cerrada"}
+                </span>
+              </div>
+            </div>
+
+            {/* Cliente — campos resueltos según el bot que llevó la conversación */}
+            {clientInfo.rows.length > 0 && (
+              <InfoSection title="Información del cliente">
                 {clientInfo.rows.map(({ icon: Icon, label, value }) => (
-                  <div key={label} className="flex items-start gap-2.5">
-                    <Icon size={14} className="text-fg-6 mt-0.5 flex-shrink-0" />
-                    <div className="flex flex-col gap-0.5 min-w-0">
-                      <span className="text-fg-6 text-[10px] uppercase tracking-wide">{label}</span>
-                      <span className="text-fg break-words leading-snug">{value}</span>
-                    </div>
-                  </div>
+                  <FieldRow key={label} icon={Icon} label={label} value={value} />
                 ))}
-              </div>
-            </div>
-          )}
+              </InfoSection>
+            )}
 
-          {/* Última cotización (Ivonne) */}
-          {clientInfo.lastQuotation && (
-            <div className="bg-surface-2 border border-border p-4 space-y-3">
-              <p className="text-fg-5 text-xs uppercase tracking-wider font-semibold">Última cotización</p>
-              <div className="flex items-start gap-2.5 text-sm">
-                <FileText size={14} className="text-fg-6 mt-0.5 flex-shrink-0" />
-                <div className="flex flex-col gap-1 min-w-0">
-                  {clientInfo.lastQuotation.number && (
-                    <span className="text-fg font-mono text-xs">{clientInfo.lastQuotation.number}</span>
-                  )}
-                  {clientInfo.lastQuotation.url && (
-                    <a
-                      href={clientInfo.lastQuotation.url}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="text-accent hover:underline flex items-center gap-1 text-xs"
-                    >
-                      Ver cotización <ExternalLink size={11} />
-                    </a>
-                  )}
+            {/* Última cotización (Ivonne) */}
+            {clientInfo.lastQuotation && (
+              <InfoSection title="Última cotización">
+                <div className="flex items-start gap-3">
+                  <FileText size={15} className="mt-0.5 flex-shrink-0" style={{ color: C.textSecondary }} />
+                  <div className="flex flex-col gap-1 min-w-0">
+                    {clientInfo.lastQuotation.number && (
+                      <span className="font-mono text-xs" style={{ color: C.textPrimary }}>
+                        {clientInfo.lastQuotation.number}
+                      </span>
+                    )}
+                    {clientInfo.lastQuotation.url && (
+                      <a
+                        href={clientInfo.lastQuotation.url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="flex items-center gap-1 text-xs hover:underline"
+                        style={{ color: C.accent }}
+                      >
+                        Ver cotización <ExternalLink size={11} />
+                      </a>
+                    )}
+                  </div>
                 </div>
-              </div>
-            </div>
-          )}
+              </InfoSection>
+            )}
 
-          {/* Equipos (Coni) */}
-          {session.accumulated_products.length > 0 && (
-            <div className="bg-surface-2 border border-border p-4 space-y-3">
-              <p className="text-fg-5 text-xs uppercase tracking-wider font-semibold">Equipos</p>
-              <div className="space-y-2">
-                {(session.accumulated_products as Record<string, unknown>[]).map((p, i) => (
-                  <div key={i} className="text-sm border-b border-border pb-2 last:border-0 last:pb-0">
-                    <p className="text-fg font-medium leading-snug">
-                      {String(p.nombre_oficial ?? p.nombre ?? "—")}
-                    </p>
-                    <p className="text-fg-5 text-xs mt-0.5">
-                      x{String(p.cantidad ?? 1)}
-                      {p.precio_base
-                        ? ` · $${Number(p.precio_base).toLocaleString("es-CO")}`
-                        : " · Consultar precio"
-                      }
-                    </p>
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
-        </div>
+            {/* Equipos (Coni) */}
+            {session.accumulated_products.length > 0 && (
+              <InfoSection title="Equipos">
+                <div className="flex flex-col gap-3">
+                  {(session.accumulated_products as Record<string, unknown>[]).map((p, i) => (
+                    <div key={i}>
+                      <p className="text-sm font-medium leading-snug" style={{ color: C.textPrimary }}>
+                        {String(p.nombre_oficial ?? p.nombre ?? "—")}
+                      </p>
+                      <p className="text-xs mt-0.5" style={{ color: C.textSecondary }}>
+                        x{String(p.cantidad ?? 1)}
+                        {p.precio_base
+                          ? ` · $${Number(p.precio_base).toLocaleString("es-CO")}`
+                          : " · Consultar precio"
+                        }
+                      </p>
+                    </div>
+                  ))}
+                </div>
+              </InfoSection>
+            )}
+          </div>
+        )}
       </div>
     </div>
   );
 }
 
-function Row({ label, value }: { label: string; value: React.ReactNode }) {
+function InfoSection({ title, children }: { title: string; children: React.ReactNode }) {
   return (
-    <div className="flex items-start justify-between gap-2">
-      <span className="text-fg-5 capitalize flex-shrink-0">{label}</span>
-      <span className="text-fg text-right">{value}</span>
+    <div className="px-4 py-4 flex flex-col gap-3 flex-shrink-0" style={{ borderBottom: `1px solid ${C.divider}` }}>
+      <p className="text-[11px] font-semibold uppercase tracking-wider" style={{ color: C.textSecondary }}>
+        {title}
+      </p>
+      {children}
+    </div>
+  );
+}
+
+function FieldRow({ icon: Icon, label, value }: { icon: typeof MapPin; label: string; value: string }) {
+  return (
+    <div className="flex items-start gap-3">
+      <Icon size={15} className="mt-0.5 flex-shrink-0" style={{ color: C.textSecondary }} />
+      <div className="flex flex-col gap-0.5 min-w-0">
+        <span className="text-[10px] uppercase tracking-wide" style={{ color: C.textSecondary }}>{label}</span>
+        <span className="text-sm break-words leading-snug" style={{ color: C.textPrimary }}>{value}</span>
+      </div>
     </div>
   );
 }

@@ -1,28 +1,8 @@
 import { useEffect, useRef } from "react";
 import { Bot, User, Headphones } from "lucide-react";
 import type { BotMessageResponse } from "../../services/api";
+import { CHAT_COLORS as C } from "../../utils/chatTheme";
 export { detectBotName } from "../../utils/botSession";
-
-// ── Colores fijos para el área de chat (dark-only) ────────────────────────────
-const C = {
-  bg:           "#0b1014",
-  datePill:     "#182229",
-  dateTxt:      "#8696a0",
-  userBg:       "#182229",
-  botBg:        "#054640",
-  advisorBg:    "#3d2600",
-  userTxt:      "#e9edef",
-  botTxt:       "#d1f4cc",
-  advisorTxt:   "#ffd580",
-  userLabel:    "#53bdeb",
-  botLabel:     "#25d366",
-  advisorLabel: "#ffc837",
-  userTs:       "#8696a0",
-  outTs:        "rgba(255,255,255,0.4)",
-  userAvatar:   "#1c3142",
-  botAvatar:    "#054640",
-  advisorAvatar:"#3d2600",
-};
 
 // ── Helpers ────────────────────────────────────────────────────────────────────
 
