@@ -75,6 +75,30 @@ function parseMedia(content: string): MediaContent {
   }
 }
 
+// ── Opciones de botones/listas ──────────────────────────────────────────────
+//
+// Contrato con cotizador/client/components/whatsapp.py (summarize_interactive_for_log):
+// cuando Ivonne manda un botón o una lista, el log no guarda el payload JSON
+// (es muy grande) — guarda el texto de la pregunta + una línea que empieza
+// con "👉 " (botones) o "📋 " (listas) con las opciones separadas por " · ".
+// Esto detecta esa línea para pintarla como chips en vez de texto plano.
+
+type InteractiveOptions = { body: string; options: string[] } | null;
+
+function parseInteractiveOptions(content: string): InteractiveOptions {
+  const lines = content.split("\n");
+  const optIdx = lines.findIndex(l => l.startsWith("👉 ") || l.startsWith("📋 "));
+  if (optIdx === -1) return null;
+  // "👉"/"📋" son pares subrogados (2 unidades UTF-16 cada uno) — slice()
+  // con el length real del prefijo matcheado, no un número fijo, para no
+  // cortar el emoji a la mitad.
+  const prefix = lines[optIdx].startsWith("👉 ") ? "👉 " : "📋 ";
+  const options = lines[optIdx].slice(prefix.length).trim().split(" · ").filter(Boolean);
+  if (options.length === 0) return null;
+  const body = lines.filter((_, i) => i !== optIdx).join("\n").trim();
+  return { body, options };
+}
+
 function MediaBubble({ media, txtColor, bgColor }: { media: MediaContent; txtColor: string; bgColor: string }) {
   if (media.kind === "audio") {
     return (
@@ -203,16 +227,37 @@ export function ChatBubble({
       {(() => {
         const media = parseMedia(msg.content);
         const isMedia = media.kind !== "text";
+        const interactive = isMedia ? null : parseInteractiveOptions(msg.content);
         return (
           <div
             className={`relative px-3 pt-2 pb-1.5 ${radius} ${isMedia ? "" : "max-w-[85%]"}`}
             style={{ backgroundColor: bgColor, minWidth: isMedia ? undefined : 220 }}
           >
             {isFirst && <Tail side={isRight ? "right" : "left"} color={bgColor} />}
-            {isMedia
-              ? <MediaBubble media={media} txtColor={txtColor} bgColor={bgColor} />
-              : <p className="text-sm leading-relaxed whitespace-pre-wrap" style={{ color: txtColor }}>{msg.content}</p>
-            }
+            {isMedia ? (
+              <MediaBubble media={media} txtColor={txtColor} bgColor={bgColor} />
+            ) : interactive ? (
+              <div>
+                {interactive.body && (
+                  <p className="text-sm leading-relaxed whitespace-pre-wrap mb-1.5" style={{ color: txtColor }}>
+                    {interactive.body}
+                  </p>
+                )}
+                <div className="flex flex-wrap gap-1.5">
+                  {interactive.options.map((opt, i) => (
+                    <span
+                      key={i}
+                      className="text-xs px-2 py-1 rounded-full border"
+                      style={{ color: txtColor, borderColor: `${txtColor}40`, backgroundColor: "rgba(255,255,255,0.06)" }}
+                    >
+                      {opt}
+                    </span>
+                  ))}
+                </div>
+              </div>
+            ) : (
+              <p className="text-sm leading-relaxed whitespace-pre-wrap" style={{ color: txtColor }}>{msg.content}</p>
+            )}
             {isLast && (
               <span
                 className="block text-right text-[10px] mt-0.5"
