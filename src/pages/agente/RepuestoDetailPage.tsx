@@ -3,7 +3,7 @@ import { useParams, useNavigate } from "react-router-dom";
 import { ArrowLeft, FileText, Plus, Trash2, Loader2, Pencil, Check, X } from "lucide-react";
 import { toast } from "sonner";
 import { api, type SparePartRequest, type SparePartRequestItem, type BotMessageResponse } from "../../services/api";
-import ChatViewer from "../../components/agente/ChatViewer";
+import ChatViewer, { detectBotName } from "../../components/agente/ChatViewer";
 import TraceabilityTab from "../../components/traceability/TraceabilityTab";
 import { useAuth } from "../../hooks/useAuth";
 import NuevoPresupuestoRepuestosDrawer from "../../components/agente/NuevoPresupuestoRepuestosDrawer";
@@ -34,6 +34,7 @@ export default function RepuestoDetailPage() {
   const [req, setReq]               = useState<SparePartRequest | null>(null);
   const [loading, setLoading]       = useState(true);
   const [messages, setMessages]     = useState<BotMessageResponse[]>([]);
+  const [chatPhase, setChatPhase]   = useState<string | null>(null);
   const [loadingChat, setLoadingChat] = useState(false);
   const [tab, setTab]               = useState<Tab>("solicitud");
   const [drawerOpen, setDrawerOpen] = useState(false);
@@ -120,7 +121,7 @@ export default function RepuestoDetailPage() {
     if (!req?.session_id) return;
     setLoadingChat(true);
     api.bot.session(req.session_id)
-      .then(s => setMessages(s.messages))
+      .then(s => { setMessages(s.messages); setChatPhase(s.phase); })
       .catch(() => null)
       .finally(() => setLoadingChat(false));
   }, [req?.session_id]);
@@ -532,7 +533,7 @@ export default function RepuestoDetailPage() {
               Cargando conversación...
             </div>
           ) : (
-            <ChatViewer messages={messages} />
+            <ChatViewer messages={messages} botName={detectBotName(chatPhase)} />
           )}
         </div>
       )}

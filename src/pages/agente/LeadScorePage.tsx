@@ -3,7 +3,7 @@ import { useParams, useNavigate } from "react-router-dom";
 import { ArrowLeft, FileText, Loader2, Sparkles } from "lucide-react";
 import { toast } from "sonner";
 import { api, type BotLeadResponse, type BotMessageResponse, type LeadScoreDetail } from "../../services/api";
-import ChatViewer from "../../components/agente/ChatViewer";
+import ChatViewer, { detectBotName } from "../../components/agente/ChatViewer";
 import NuevaCotizacionDrawer from "../../components/agente/NuevaCotizacionDrawer";
 import Select from "../../components/ui/Select";
 
@@ -37,6 +37,7 @@ export default function LeadScorePage() {
   const [lead, setLead]         = useState<BotLeadResponse | null>(null);
   const [loading, setLoading]   = useState(true);
   const [messages, setMessages]     = useState<BotMessageResponse[]>([]);
+  const [chatPhase, setChatPhase]   = useState<string | null>(null);
   const [loadingChat, setLoadingChat] = useState(false);
   const [tab, setTab]               = useState<Tab>("calificacion");
   const [drawerOpen, setDrawerOpen] = useState(false);
@@ -84,7 +85,7 @@ export default function LeadScorePage() {
     if (!lead?.session_id) return;
     setLoadingChat(true);
     api.bot.session(lead.session_id)
-      .then(s => setMessages(s.messages))
+      .then(s => { setMessages(s.messages); setChatPhase(s.phase); })
       .catch(() => null)
       .finally(() => setLoadingChat(false));
   }, [lead?.session_id]);
@@ -327,7 +328,7 @@ export default function LeadScorePage() {
               Cargando conversación...
             </div>
           ) : (
-            <ChatViewer messages={messages} />
+            <ChatViewer messages={messages} botName={detectBotName(chatPhase)} />
           )}
         </div>
       )}

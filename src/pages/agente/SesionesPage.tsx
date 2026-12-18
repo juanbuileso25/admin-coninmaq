@@ -2,43 +2,12 @@ import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import {
   MessageSquare, Search,
-  Users, Activity, PauseCircle, Phone,
+  Users, Activity, PauseCircle,
 } from "lucide-react";
 import StatCard from "../../components/StatCard";
 import { api, type BotSessionListItem, type BotMetrics } from "../../services/api";
-
-const PHASE_LABELS: Record<string, string> = {
-  calificar:             "Calificando",
-  buscar_producto:       "Buscando equipo",
-  acumulando_productos:  "Acumulando equipos",
-  pedir_datos:           "Pidiendo datos",
-  confirmar:             "Confirmando",
-  elegir_entrega:        "Eligiendo entrega",
-  pedir_correo:          "Pidiendo correo",
-  despedida:             "Despedida",
-};
-
-const PHASE_COLORS: Record<string, string> = {
-  calificar:            "bg-sky-500/15 text-sky-400 border-sky-500/30",
-  buscar_producto:      "bg-blue-500/15 text-blue-400 border-blue-500/30",
-  acumulando_productos: "bg-purple-500/15 text-purple-400 border-purple-500/30",
-  pedir_datos:          "bg-yellow-500/15 text-yellow-400 border-yellow-500/30",
-  confirmar:            "bg-orange-500/15 text-orange-400 border-orange-500/30",
-  elegir_entrega:       "bg-emerald-500/15 text-emerald-400 border-emerald-500/30",
-  pedir_correo:         "bg-teal-500/15 text-teal-400 border-teal-500/30",
-  despedida:            "bg-surface-4 text-fg-5 border-border",
-};
-
-// Genera un color de avatar a partir del session_id
-function avatarColor(seed: string): string {
-  const colors = [
-    "#1c3142", "#2d1b4e", "#1b3a2d", "#3d1f00",
-    "#1a2d42", "#2a1a3d", "#003333", "#2d1a1a",
-  ];
-  let h = 0;
-  for (let i = 0; i < seed.length; i++) h = (h * 31 + seed.charCodeAt(i)) >>> 0;
-  return colors[h % colors.length];
-}
+import { PHASE_LABELS, PHASE_COLORS, detectBotName, previewLastMessage } from "../../utils/botSession";
+import SessionAvatar from "../../components/agente/SessionAvatar";
 
 function relativeTime(dateStr: string): string {
   const date = new Date(dateStr);
@@ -55,20 +24,6 @@ function relativeTime(dateStr: string): string {
   return date.toLocaleDateString("es-CO", opts);
 }
 
-function Avatar({ session }: { session: BotSessionListItem }) {
-  const name   = session.client_name ?? session.phone_number ?? "";
-  const letter = name.trim().charAt(0).toUpperCase() || "?";
-  const bg     = avatarColor(session.session_id);
-
-  return (
-    <div
-      className="w-12 h-12 rounded-full flex items-center justify-center flex-shrink-0 text-base font-bold text-white/80"
-      style={{ backgroundColor: bg }}
-    >
-      {letter === "?" ? <Phone size={18} className="text-white/50" /> : letter}
-    </div>
-  );
-}
 
 export default function SesionesPage() {
   const navigate = useNavigate();
@@ -125,7 +80,7 @@ export default function SesionesPage() {
       {/* Header */}
       <div>
         <h1 className="text-fg font-bold text-xl">Conversaciones del bot</h1>
-        <p className="text-fg-5 text-sm mt-0.5">Sesiones de WhatsApp con Coni</p>
+        <p className="text-fg-5 text-sm mt-0.5">Sesiones de WhatsApp con Ivonne y Coni</p>
       </div>
 
       {/* Stats */}
@@ -202,28 +157,30 @@ export default function SesionesPage() {
             }`}
           >
             {/* Avatar */}
-            <Avatar session={s} />
+            <SessionAvatar sessionId={s.session_id} name={s.client_name ?? s.phone_number} />
 
             {/* Content */}
             <div className="flex-1 min-w-0">
               <div className="flex items-center justify-between gap-2">
-                <p className="text-fg font-semibold text-sm truncate">
-                  {s.client_name ?? s.phone_number ?? s.session_id}
-                </p>
+                <div className="flex items-center gap-1.5 min-w-0">
+                  <p className="text-fg font-semibold text-sm truncate">
+                    {s.client_name ?? s.phone_number ?? s.session_id}
+                  </p>
+                  <span className="text-[10px] text-fg-6 border border-border rounded-sm px-1 flex-shrink-0">
+                    {detectBotName(s.phase)}
+                  </span>
+                </div>
                 <span className="text-fg-6 text-[11px] flex-shrink-0">
                   {relativeTime(s.updated_at)}
                 </span>
               </div>
 
-              <div className="flex items-center justify-between gap-2 mt-0.5">
-                <div className="flex items-center gap-2 min-w-0">
-                  {s.phone_number && (
-                    <span className="text-fg-6 text-xs font-mono">{s.phone_number}</span>
-                  )}
-                  {s.client_company && (
-                    <span className="text-fg-5 text-xs truncate">· {s.client_company}</span>
-                  )}
-                </div>
+              <div className="flex items-center justify-between gap-2 mt-1">
+                <p className="text-fg-5 text-xs truncate min-w-0">
+                  {s.last_message
+                    ? previewLastMessage(s.last_message, s.last_message_role)
+                    : [s.phone_number, s.client_company].filter(Boolean).join(" · ") || "Sin mensajes"}
+                </p>
 
                 <div className="flex items-center gap-1.5 flex-shrink-0">
                   {/* Bot status dot */}
@@ -235,7 +192,7 @@ export default function SesionesPage() {
                   />
                   {/* Phase badge */}
                   <span
-                    className={`px-1.5 py-0.5 text-[10px] font-medium border rounded-sm ${
+                    className={`px-1.5 py-0.5 text-[10px] font-medium border rounded-sm whitespace-nowrap ${
                       PHASE_COLORS[s.phase] ?? "bg-surface-4 text-fg-5 border-border"
                     }`}
                   >
