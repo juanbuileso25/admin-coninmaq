@@ -134,8 +134,8 @@ export default function SesionesPage() {
         </select>
       </div>
 
-      {/* Conversation list */}
-      <div className="bg-surface-2 border border-border overflow-hidden">
+      {/* Conversation list — estilo lista de chats, sin caja de tabla */}
+      <div>
         {loading && (
           <div className="flex items-center justify-center py-12 text-fg-5 text-sm">
             Cargando...
@@ -148,67 +148,66 @@ export default function SesionesPage() {
           </div>
         )}
 
-        {!loading && filtered.map((s, idx) => (
-          <div
-            key={s.id}
-            onClick={() => navigate(`/agente/sesiones/${s.session_id}`)}
-            className={`flex items-center gap-3 px-4 py-3 cursor-pointer hover:bg-surface-3 transition-colors ${
-              idx < filtered.length - 1 ? "border-b border-border/50" : ""
-            }`}
-          >
-            {/* Avatar */}
-            <SessionAvatar sessionId={s.session_id} name={s.client_name ?? s.phone_number} />
+        {!loading && filtered.length > 0 && (
+          <div className="divide-y divide-border/40">
+            {filtered.map(s => {
+              // Solo el color de texto — en la lista la fase va como texto
+              // plano (sin fondo ni borde), el estilo de pill completo
+              // (PHASE_COLORS) se usa en otros lados (badges, filtros).
+              const phaseColor = (PHASE_COLORS[s.phase] ?? "").match(/text-\S+/)?.[0] ?? "text-fg-6";
+              const preview = s.last_message
+                ? previewLastMessage(s.last_message, s.last_message_role)
+                : [s.phone_number, s.client_company].filter(Boolean).join(" · ") || "Sin mensajes";
+              return (
+                <div
+                  key={s.id}
+                  onClick={() => navigate(`/agente/sesiones/${s.session_id}`)}
+                  className="flex items-center gap-3.5 px-3 py-3.5 cursor-pointer hover:bg-surface-2 transition-colors rounded-lg"
+                >
+                  <SessionAvatar sessionId={s.session_id} name={s.client_name ?? s.phone_number} size={52} />
 
-            {/* Content */}
-            <div className="flex-1 min-w-0">
-              <div className="flex items-center justify-between gap-2">
-                <div className="flex items-center gap-1.5 min-w-0">
-                  <p className="text-fg font-semibold text-sm truncate">
-                    {s.client_name ?? s.phone_number ?? s.session_id}
-                  </p>
-                  <span className="text-[10px] text-fg-6 border border-border rounded-sm px-1 flex-shrink-0">
-                    {detectBotName(s.phase)}
-                  </span>
+                  <div className="flex-1 min-w-0">
+                    <div className="flex items-baseline justify-between gap-2">
+                      <div className="flex items-center gap-1.5 min-w-0">
+                        <p className="text-fg font-semibold text-[15px] truncate">
+                          {s.client_name ?? s.phone_number ?? s.session_id}
+                        </p>
+                        <span className="text-[10px] text-fg-6 bg-surface-3 rounded-full px-1.5 py-px flex-shrink-0">
+                          {detectBotName(s.phase)}
+                        </span>
+                      </div>
+                      <span className="text-fg-6 text-xs flex-shrink-0">
+                        {relativeTime(s.updated_at)}
+                      </span>
+                    </div>
+
+                    <div className="flex items-center justify-between gap-3 mt-1">
+                      <p className="text-fg-5 text-[13px] truncate min-w-0 leading-snug">
+                        <span className={`font-medium ${phaseColor}`}>{PHASE_LABELS[s.phase] ?? s.phase}</span>
+                        <span className="text-fg-6"> · </span>
+                        {preview}
+                      </p>
+
+                      <div className="flex items-center gap-2 flex-shrink-0">
+                        <span
+                          className={`w-2 h-2 rounded-full flex-shrink-0 ${
+                            s.bot_active ? "bg-emerald-400" : "bg-amber-400"
+                          }`}
+                          title={s.bot_active ? "Bot activo" : "Bot pausado"}
+                        />
+                        {s.products_count > 0 && (
+                          <span className="bg-accent text-black text-[11px] font-bold w-5 h-5 rounded-full flex items-center justify-center flex-shrink-0">
+                            {s.products_count}
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                  </div>
                 </div>
-                <span className="text-fg-6 text-[11px] flex-shrink-0">
-                  {relativeTime(s.updated_at)}
-                </span>
-              </div>
-
-              <div className="flex items-center justify-between gap-2 mt-1">
-                <p className="text-fg-5 text-xs truncate min-w-0">
-                  {s.last_message
-                    ? previewLastMessage(s.last_message, s.last_message_role)
-                    : [s.phone_number, s.client_company].filter(Boolean).join(" · ") || "Sin mensajes"}
-                </p>
-
-                <div className="flex items-center gap-1.5 flex-shrink-0">
-                  {/* Bot status dot */}
-                  <span
-                    className={`w-1.5 h-1.5 rounded-full flex-shrink-0 ${
-                      s.bot_active ? "bg-emerald-400" : "bg-amber-400"
-                    }`}
-                    title={s.bot_active ? "Bot activo" : "Bot pausado"}
-                  />
-                  {/* Phase badge */}
-                  <span
-                    className={`px-1.5 py-0.5 text-[10px] font-medium border rounded-sm whitespace-nowrap ${
-                      PHASE_COLORS[s.phase] ?? "bg-surface-4 text-fg-5 border-border"
-                    }`}
-                  >
-                    {PHASE_LABELS[s.phase] ?? s.phase}
-                  </span>
-                  {/* Products count */}
-                  {s.products_count > 0 && (
-                    <span className="bg-accent text-black text-[10px] font-bold px-1.5 py-0.5 rounded-full min-w-[18px] text-center">
-                      {s.products_count}
-                    </span>
-                  )}
-                </div>
-              </div>
-            </div>
+              );
+            })}
           </div>
-        ))}
+        )}
       </div>
 
       {/* Pagination */}
