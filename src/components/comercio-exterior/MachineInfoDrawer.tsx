@@ -3,22 +3,14 @@ import { useForm } from "react-hook-form";
 import { yupResolver } from "@hookform/resolvers/yup";
 import * as yup from "yup";
 import {
-  X, Loader2, Upload, FileText, Image, Trash2, Download, ExternalLink,
+  X, Loader2, Upload, Trash2, Download, ExternalLink,
 } from "lucide-react";
 import { toast } from "sonner";
 import { api, type MachineInfoResponse, type MachineInfoDocumentResponse } from "../../services/api";
 import { useAbility } from "../../context/AbilityContext";
 import DatePicker from "../ui/DatePicker";
 import { CATEGORIES } from "../../types/machine";
-
-const DOCUMENT_SLOTS = [
-  { key: "lonking_contract",       label: "Contrato Lonking",            icon: FileText, accept: ".pdf,.doc,.docx" },
-  { key: "gps_certificate",        label: "Certificado GPS",             icon: FileText, accept: ".pdf,.doc,.docx" },
-  { key: "runt_registration",      label: "Registro RUNT",               icon: FileText, accept: ".pdf,.doc,.docx" },
-  { key: "import_declaration_doc", label: "Declaración de Importación",  icon: FileText, accept: ".pdf,.doc,.docx" },
-  { key: "machine_plate_photo",    label: "Foto Plaqueta Máquina",       icon: Image,    accept: "image/*" },
-  { key: "engine_plate_photo",     label: "Foto Plaqueta Motor",         icon: Image,    accept: "image/*" },
-] as const;
+import { DOCUMENT_SLOTS } from "../../utils/documentSlots";
 
 const schema = yup.object({
   plate:              yup.string().nullable().default(null).max(20),
