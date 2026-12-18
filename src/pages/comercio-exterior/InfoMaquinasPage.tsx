@@ -2,11 +2,12 @@ import { useMemo, useState } from "react";
 import {
   Plus, Search, CheckCircle2, Circle,
   PencilLine, ChevronDown, ChevronUp, Truck, PackageCheck, PackageX, FolderCheck,
-  Download, FileDown,
+  Download, FileDown, Upload, Loader2,
 } from "lucide-react";
+import { toast } from "sonner";
 import { useAbility } from "../../context/AbilityContext";
 import { useMachineInfo } from "../../hooks/useMachineInfo";
-import { type MachineInfoResponse } from "../../services/api";
+import { api, type MachineInfoResponse } from "../../services/api";
 import StatCard from "../../components/StatCard";
 import MachineInfoDrawer from "../../components/comercio-exterior/MachineInfoDrawer";
 import CartaTrasladoModal from "../../components/comercio-exterior/CartaTrasladoModal";
@@ -26,19 +27,45 @@ function DocBadge({ uploaded }: { uploaded: boolean }) {
     : <Circle       size={13} className="text-fg-6 flex-shrink-0" />;
 }
 
+// Carga de un documento directamente desde la lista (sin pasar por el
+// drawer de edición) -- misma llamada que usa MachineInfoDrawer.
+function useInlineUpload(machine: MachineInfoResponse, onUploaded: (updated: MachineInfoResponse) => void) {
+  const ability    = useAbility();
+  const canUpload  = ability.can("update", "ForeignTrade");
+  const [uploadingKey, setUploadingKey] = useState<string | null>(null);
+
+  const handleUpload = async (docKey: string, file: File) => {
+    setUploadingKey(docKey);
+    try {
+      const updated = await api.foreignTrade.uploadDocument(machine.id, file, docKey);
+      onUploaded(updated);
+      toast.success("Documento cargado");
+    } catch (e: unknown) {
+      toast.error((e as { detail?: string }).detail ?? "Error al subir archivo");
+    } finally {
+      setUploadingKey(null);
+    }
+  };
+
+  return { canUpload, uploadingKey, handleUpload };
+}
+
 // ── Vista móvil: tarjeta por máquina ─────────────────────────────────────────
 function MachineCard({
   machine,
   onEdit,
   onCarta,
+  onUploaded,
 }: {
   machine: MachineInfoResponse;
   onEdit:  (m: MachineInfoResponse) => void;
   onCarta: (m: MachineInfoResponse) => void;
+  onUploaded: (updated: MachineInfoResponse) => void;
 }) {
   const [expanded, setExpanded] = useState(false);
   const activeDocs = machine.documents.filter((d) => d.is_active);
   const docsCount  = activeDocs.length;
+  const { canUpload, uploadingKey, handleUpload } = useInlineUpload(machine, onUploaded);
 
   return (
     <div className="bg-surface-2 border border-border">
@@ -131,7 +158,30 @@ function MachineCard({
                   >
                     <SlotIcon size={16} className="text-fg-6 flex-shrink-0" />
                     <p className="text-fg-5 text-sm flex-1">{slot.label}</p>
-                    <span className="text-xs text-fg-6">Sin archivo</span>
+                    {canUpload ? (
+                      <label className="cursor-pointer flex-shrink-0">
+                        <input
+                          type="file"
+                          accept={slot.accept}
+                          className="hidden"
+                          disabled={uploadingKey === slot.key}
+                          onChange={(e) => {
+                            const f = e.target.files?.[0];
+                            if (f) handleUpload(slot.key, f);
+                            e.target.value = "";
+                          }}
+                        />
+                        <span className={`flex items-center gap-1.5 text-xs px-2.5 py-1.5 border border-border text-fg-4 active:bg-surface-3 transition-colors ${uploadingKey === slot.key ? "opacity-50 pointer-events-none" : ""}`}>
+                          {uploadingKey === slot.key
+                            ? <Loader2 size={12} className="animate-spin" />
+                            : <Upload size={12} />
+                          }
+                          {uploadingKey === slot.key ? "Subiendo..." : "Cargar"}
+                        </span>
+                      </label>
+                    ) : (
+                      <span className="text-xs text-fg-6">Sin archivo</span>
+                    )}
                   </div>
                 );
               })}
@@ -157,14 +207,17 @@ function MachineRow({
   machine,
   onEdit,
   onCarta,
+  onUploaded,
 }: {
   machine: MachineInfoResponse;
   onEdit:  (m: MachineInfoResponse) => void;
   onCarta: (m: MachineInfoResponse) => void;
+  onUploaded: (updated: MachineInfoResponse) => void;
 }) {
   const [expanded, setExpanded] = useState(false);
   const activeDocs = machine.documents.filter((d) => d.is_active);
   const docsCount  = activeDocs.length;
+  const { canUpload, uploadingKey, handleUpload } = useInlineUpload(machine, onUploaded);
 
   return (
     <>
@@ -274,6 +327,27 @@ function MachineRow({
                           >
                             Ver / Descargar
                           </a>
+                        ) : canUpload ? (
+                          <label className="cursor-pointer" onClick={(e) => e.stopPropagation()}>
+                            <input
+                              type="file"
+                              accept={slot.accept}
+                              className="hidden"
+                              disabled={uploadingKey === slot.key}
+                              onChange={(e) => {
+                                const f = e.target.files?.[0];
+                                if (f) handleUpload(slot.key, f);
+                                e.target.value = "";
+                              }}
+                            />
+                            <span className={`text-accent hover:underline flex items-center gap-1 ${uploadingKey === slot.key ? "opacity-50 pointer-events-none" : ""}`}>
+                              {uploadingKey === slot.key
+                                ? <Loader2 size={11} className="animate-spin" />
+                                : <Upload size={11} />
+                              }
+                              {uploadingKey === slot.key ? "Subiendo..." : "Cargar"}
+                            </span>
+                          </label>
                         ) : (
                           <span className="text-fg-6">Sin archivo</span>
                         )}
@@ -304,7 +378,7 @@ export default function InfoMaquinasPage() {
   const ability  = useAbility();
   const canWrite = ability.can("create", "ForeignTrade");
 
-  const { machines, loading, error, refresh } = useMachineInfo(undefined);
+  const { machines, loading, error, refresh, updateMachine } = useMachineInfo(undefined);
 
   const [search, setSearch] = useState("");
   const [drawerOpen,   setDrawerOpen]   = useState(false);
@@ -395,7 +469,7 @@ export default function InfoMaquinasPage() {
       {!loading && filtered.length > 0 && (
         <div className="md:hidden space-y-3">
           {filtered.map((m) => (
-            <MachineCard key={m.id} machine={m} onEdit={openEdit} onCarta={setCartaMachine} />
+            <MachineCard key={m.id} machine={m} onEdit={openEdit} onCarta={setCartaMachine} onUploaded={updateMachine} />
           ))}
         </div>
       )}
@@ -418,7 +492,7 @@ export default function InfoMaquinasPage() {
             </thead>
             <tbody>
               {filtered.map((m) => (
-                <MachineRow key={m.id} machine={m} onEdit={openEdit} onCarta={setCartaMachine} />
+                <MachineRow key={m.id} machine={m} onEdit={openEdit} onCarta={setCartaMachine} onUploaded={updateMachine} />
               ))}
             </tbody>
           </table>

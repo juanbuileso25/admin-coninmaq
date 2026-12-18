@@ -25,5 +25,13 @@ export function useMachineInfo(initialIsActive: boolean | undefined = true) {
 
   const refresh = (isActive?: boolean | undefined, search?: string) => load(isActive, search);
 
-  return { machines, loading, error, refresh };
+  // Reemplaza una sola máquina en el estado local (p.ej. tras cargar un
+  // documento desde la lista) sin refetchear todo el listado -- un
+  // refresh() completo pasa loading=true y desmonta la fila/tarjeta
+  // expandida, perdiendo ese estado.
+  const updateMachine = useCallback((updated: MachineInfoResponse) => {
+    setMachines((prev) => prev.map((m) => (m.id === updated.id ? updated : m)));
+  }, []);
+
+  return { machines, loading, error, refresh, updateMachine };
 }
