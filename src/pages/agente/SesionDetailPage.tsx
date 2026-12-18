@@ -2,22 +2,16 @@ import { useEffect, useRef, useState } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import {
   ArrowLeft, Bot, BotOff, Send, RefreshCw,
+  Mail, MapPin, Briefcase, Megaphone, Tag, Wallet, FileText, ExternalLink,
 } from "lucide-react";
 import { toast } from "sonner";
 import { api, type BotSessionDetail, type BotMessageResponse } from "../../services/api";
 import { useAbility } from "../../context/AbilityContext";
-import { ChatMessageGroup } from "../../components/agente/ChatViewer";
-
-const PHASE_LABELS: Record<string, string> = {
-  calificar:            "Calificando",
-  buscar_producto:      "Buscando equipo",
-  acumulando_productos: "Acumulando equipos",
-  pedir_datos:          "Pidiendo datos",
-  confirmar:            "Confirmando",
-  elegir_entrega:       "Eligiendo entrega",
-  pedir_correo:         "Pidiendo correo",
-  despedida:            "Despedida",
-};
+import { ChatMessageGroup, detectBotName } from "../../components/agente/ChatViewer";
+import SessionAvatar from "../../components/agente/SessionAvatar";
+import {
+  PHASE_LABELS, VERTICAL_LABELS, ACTIVITY_LABELS, CHANNEL_LABELS,
+} from "../../utils/botSession";
 
 function formatDateLabel(d: string) {
   const date  = new Date(d);
@@ -32,6 +26,71 @@ function formatDateLabel(d: string) {
   return date.toLocaleDateString("es-CO", opts);
 }
 function getDateKey(d: string) { return new Date(d).toLocaleDateString("es-CO"); }
+
+function fmtCOP(n: number) {
+  return `$${n.toLocaleString("es-CO")}`;
+}
+
+type InfoRow = { icon: typeof MapPin; label: string; value: string };
+
+type ClientInfo = {
+  displayName: string | null;
+  rows: InfoRow[];
+  lastQuotation: { number?: string; url?: string } | null;
+};
+
+// Ivonne y Coni guardan el client_data_cache con esquemas completamente
+// distintos (nombres de campo en inglés vs español, estructura plana vs
+// anidada) — esta función es la única que necesita saber la diferencia;
+// el resto de la página solo consume ClientInfo ya resuelto.
+function resolveClientInfo(
+  dc: Record<string, unknown>,
+  session: BotSessionDetail,
+  botName: string,
+): ClientInfo {
+  const str = (v: unknown) => (typeof v === "string" && v.trim() ? v.trim() : null);
+
+  if (botName === "Ivonne") {
+    const fullName = [dc.first_name, dc.middle_name, dc.last_name]
+      .filter((p): p is string => typeof p === "string" && p.trim() !== "")
+      .join(" ") || null;
+
+    const rows: InfoRow[] = [];
+    const city = str(dc.city);
+    if (city) rows.push({ icon: MapPin, label: "Ciudad", value: city });
+    const activity = str(dc.economic_activity);
+    if (activity) rows.push({ icon: Briefcase, label: "Actividad económica", value: ACTIVITY_LABELS[activity] ?? activity });
+    const channel = str(dc.channel_code);
+    if (channel) rows.push({ icon: Megaphone, label: "Canal de origen", value: CHANNEL_LABELS[channel] ?? channel });
+    const vertical = str(dc.vertical);
+    if (vertical) rows.push({ icon: Tag, label: "Interés", value: VERTICAL_LABELS[vertical] ?? vertical });
+    const budget = dc.budget_cop;
+    if (typeof budget === "number" && budget > 0) rows.push({ icon: Wallet, label: "Presupuesto", value: fmtCOP(budget) });
+
+    return {
+      displayName: fullName ?? session.lead_name ?? session.phone_number,
+      rows,
+      lastQuotation: dc.last_quotation_number || dc.last_page_url
+        ? { number: str(dc.last_quotation_number) ?? undefined, url: str(dc.last_page_url) ?? undefined }
+        : null,
+    };
+  }
+
+  // Coni (legacy)
+  const rows: InfoRow[] = [];
+  const company = str(dc.cliente_empresa);
+  if (company) rows.push({ icon: Briefcase, label: "Empresa", value: company });
+  const email = str(dc.cliente_email);
+  if (email) rows.push({ icon: Mail, label: "Correo", value: email });
+  const tipo = str(dc.tipo_cliente);
+  if (tipo) rows.push({ icon: Tag, label: "Tipo", value: tipo });
+
+  return {
+    displayName: str(dc.cliente_nombre) ?? session.lead_name ?? session.phone_number,
+    rows,
+    lastQuotation: null,
+  };
+}
 
 // ── Página principal ──────────────────────────────────────────────────────────
 
@@ -207,6 +266,8 @@ export default function SesionDetailPage() {
   if (!session) return null;
 
   const dc = session.client_data_cache ?? {};
+  const botName = detectBotName(session.phase);
+  const clientInfo = resolveClientInfo(dc, session, botName);
 
   // Agrupar mensajes consecutivos del mismo rol + separadores de fecha
   const groups: BotMessageResponse[][] = [];
@@ -236,21 +297,31 @@ export default function SesionDetailPage() {
 
       {/* Header */}
       <div className="flex items-start justify-between gap-4 flex-wrap">
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-3 min-w-0">
           <button
             onClick={() => navigate("/agente/sesiones")}
             className="flex items-center justify-center w-8 h-8 border border-border text-fg-5 hover:text-fg hover:bg-surface-3 transition-colors flex-shrink-0"
           >
             <ArrowLeft size={15} />
           </button>
+          <SessionAvatar sessionId={session.session_id} name={clientInfo.displayName} size={44} />
           <div className="min-w-0">
-            <h1 className="text-fg font-bold text-xl truncate">
-              {(dc as Record<string, string>)["cliente_nombre"] ?? session.lead_name ?? session.phone_number ?? session.session_id}
-            </h1>
+            <div className="flex items-center gap-2 min-w-0">
+              <h1 className="text-fg font-bold text-xl truncate">
+                {clientInfo.displayName ?? session.session_id}
+              </h1>
+              <span className="text-[10px] text-fg-6 border border-border rounded-sm px-1.5 py-0.5 flex-shrink-0">
+                {botName}
+              </span>
+            </div>
             <p className="text-fg-5 text-sm mt-0.5">
               {PHASE_LABELS[session.phase] ?? session.phase}
-              {" · "}
-              {session.phone_number}
+              {session.phone_number && (
+                <>
+                  {" · "}
+                  <span className="font-mono">{session.phone_number}</span>
+                </>
+              )}
             </p>
           </div>
         </div>
@@ -312,7 +383,7 @@ export default function SesionDetailPage() {
                     </span>
                   </div>
                 ) : (
-                  <ChatMessageGroup key={`g${i}`} messages={item.messages} />
+                  <ChatMessageGroup key={`g${i}`} messages={item.messages} botName={botName} />
                 )
               )}
               <div ref={bottomRef} />
@@ -370,35 +441,50 @@ export default function SesionDetailPage() {
             </div>
           </div>
 
-          {/* Cliente — solo campos relevantes, sin nulls ni internos */}
-          {(() => {
-            const LABELS: Record<string, string> = {
-              cliente_nombre:  "Nombre",
-              cliente_empresa: "Empresa",
-              cliente_email:   "Correo",
-              tipo_cliente:    "Tipo",
-            };
-            const entries = Object.entries(LABELS)
-              .map(([key, label]) => ({ label, value: (dc as Record<string, unknown>)[key] }))
-              .filter(({ value }) => value != null && value !== "" && value !== false);
-
-            if (entries.length === 0) return null;
-            return (
-              <div className="bg-surface-2 border border-border p-4 space-y-3">
-                <p className="text-fg-5 text-xs uppercase tracking-wider font-semibold">Cliente</p>
-                <div className="space-y-2 text-sm">
-                  {entries.map(({ label, value }) => (
-                    <div key={label} className="flex flex-col gap-0.5">
-                      <span className="text-fg-5 text-[10px] uppercase tracking-wide">{label}</span>
-                      <span className="text-fg break-all leading-snug">{String(value)}</span>
+          {/* Cliente — campos resueltos según el bot que llevó la conversación */}
+          {clientInfo.rows.length > 0 && (
+            <div className="bg-surface-2 border border-border p-4 space-y-3">
+              <p className="text-fg-5 text-xs uppercase tracking-wider font-semibold">Cliente</p>
+              <div className="space-y-2.5 text-sm">
+                {clientInfo.rows.map(({ icon: Icon, label, value }) => (
+                  <div key={label} className="flex items-start gap-2.5">
+                    <Icon size={14} className="text-fg-6 mt-0.5 flex-shrink-0" />
+                    <div className="flex flex-col gap-0.5 min-w-0">
+                      <span className="text-fg-6 text-[10px] uppercase tracking-wide">{label}</span>
+                      <span className="text-fg break-words leading-snug">{value}</span>
                     </div>
-                  ))}
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* Última cotización (Ivonne) */}
+          {clientInfo.lastQuotation && (
+            <div className="bg-surface-2 border border-border p-4 space-y-3">
+              <p className="text-fg-5 text-xs uppercase tracking-wider font-semibold">Última cotización</p>
+              <div className="flex items-start gap-2.5 text-sm">
+                <FileText size={14} className="text-fg-6 mt-0.5 flex-shrink-0" />
+                <div className="flex flex-col gap-1 min-w-0">
+                  {clientInfo.lastQuotation.number && (
+                    <span className="text-fg font-mono text-xs">{clientInfo.lastQuotation.number}</span>
+                  )}
+                  {clientInfo.lastQuotation.url && (
+                    <a
+                      href={clientInfo.lastQuotation.url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="text-accent hover:underline flex items-center gap-1 text-xs"
+                    >
+                      Ver cotización <ExternalLink size={11} />
+                    </a>
+                  )}
                 </div>
               </div>
-            );
-          })()}
+            </div>
+          )}
 
-          {/* Equipos */}
+          {/* Equipos (Coni) */}
           {session.accumulated_products.length > 0 && (
             <div className="bg-surface-2 border border-border p-4 space-y-3">
               <p className="text-fg-5 text-xs uppercase tracking-wider font-semibold">Equipos</p>

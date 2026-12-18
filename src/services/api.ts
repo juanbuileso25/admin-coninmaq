@@ -638,6 +638,8 @@ export type BotSessionListItem = {
   created_at: string;
   updated_at: string;
   is_active: boolean;
+  last_message?: string | null;
+  last_message_role?: string | null;
 };
 
 export type BotSessionDetail = BotSessionListItem & {
