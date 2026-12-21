@@ -12,4 +12,5 @@ export const DOCUMENT_SLOTS = [
   { key: "machine_plate_photo",    label: "Foto Plaqueta Máquina",      icon: Image,    accept: "image/*" },
   { key: "engine_plate_photo",     label: "Foto Plaqueta Motor",        icon: Image,    accept: "image/*" },
   { key: "machine_registration",   label: "Matrícula",                  icon: FileText, accept: ".pdf,.doc,.docx" },
+  { key: "invoice",                label: "Factura",                    icon: FileText, accept: ".pdf,.doc,.docx" },
 ] as const;
