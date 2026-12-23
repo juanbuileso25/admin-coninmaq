@@ -1,9 +1,17 @@
 import { useEffect, useState } from "react";
-import { X, Mail, Phone, Globe, MapPin, Calendar, MessageSquare, ChevronDown, Pencil, Send } from "lucide-react";
+import { X, Mail, Phone, Globe, MapPin, Calendar, MessageSquare, Pencil, Send } from "lucide-react";
 import { toast } from "sonner";
 import { useAbility } from "../../context/AbilityContext";
 import { api, type ProspectResponse, type ProspectMessageResponse, type ProspectStatus, type ProspectUpdateRequest } from "../../services/api";
+import Select from "../../components/ui/Select";
 import OutreachComposerModal from "./OutreachComposerModal";
+
+const DEAL_TYPE_OPTIONS = [
+  { value: "", label: "Sin definir" },
+  { value: "venta", label: "Venta" },
+  { value: "alquiler", label: "Alquiler" },
+  { value: "ambos", label: "Ambos" },
+];
 
 type EditableFields = {
   company_name: string; contact_name: string; position: string;
@@ -331,12 +339,11 @@ export default function ProspectDrawer({ prospect, onClose, onUpdated }: Props) 
                   <div className="grid grid-cols-2 gap-3">
                     <div className="space-y-1.5">
                       <label className="text-fg-6 text-xs">Tipo de negocio</label>
-                      <select className="input-dark" value={form.deal_type} onChange={setField("deal_type")}>
-                        <option value="">Sin definir</option>
-                        <option value="venta">Venta</option>
-                        <option value="alquiler">Alquiler</option>
-                        <option value="ambos">Ambos</option>
-                      </select>
+                      <Select
+                        value={form.deal_type}
+                        onChange={v => setForm(f => ({ ...f, deal_type: v }))}
+                        options={DEAL_TYPE_OPTIONS}
+                      />
                     </div>
                     <div className="space-y-1.5">
                       <label className="text-fg-6 text-xs">Equipo probable</label>
@@ -377,18 +384,11 @@ export default function ProspectDrawer({ prospect, onClose, onUpdated }: Props) 
               {canEdit && (
                 <div className="space-y-2">
                   <p className="text-fg-5 text-xs font-semibold uppercase tracking-wider">Estado del pipeline</p>
-                  <div className="relative">
-                    <select
-                      value={status}
-                      onChange={e => setStatus(e.target.value as ProspectStatus)}
-                      className="w-full appearance-none bg-surface-3 border border-border text-fg text-sm px-3 py-2.5 pr-8 outline-none focus:border-accent"
-                    >
-                      {STATUS_OPTIONS.map(o => (
-                        <option key={o.value} value={o.value}>{o.label}</option>
-                      ))}
-                    </select>
-                    <ChevronDown size={14} className="absolute right-3 top-1/2 -translate-y-1/2 text-fg-5 pointer-events-none" />
-                  </div>
+                  <Select
+                    value={status}
+                    onChange={v => setStatus(v as ProspectStatus)}
+                    options={STATUS_OPTIONS}
+                  />
                   {status !== prospect.status && (
                     <button
                       onClick={save}

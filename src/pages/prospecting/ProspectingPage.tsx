@@ -4,6 +4,7 @@ import { toast } from "sonner";
 import { useAbility } from "../../context/AbilityContext";
 import { api, type ProspectResponse, type RunLogResponse, type ProspectStatus } from "../../services/api";
 import StatCard from "../../components/StatCard";
+import Select from "../../components/ui/Select";
 import ProspectDrawer from "./ProspectDrawer";
 import AddProspectModal from "./AddProspectModal";
 import OutreachComposerModal from "./OutreachComposerModal";
@@ -17,6 +18,24 @@ const STATUS_STYLES: Record<string, string> = {
   cerrado_perdido:"bg-red-500/15 text-red-400 border-red-500/30",
   descartado:     "bg-surface-3 text-fg-5 border-border",
 };
+
+const STATUS_FILTER_OPTIONS = [
+  { value: "", label: "Estado: todos" },
+  { value: "nuevo", label: "Nuevo" },
+  { value: "contactado", label: "Contactado" },
+  { value: "interesado", label: "Interesado" },
+  { value: "negociacion", label: "Negociación" },
+  { value: "cerrado_ganado", label: "Ganado" },
+  { value: "cerrado_perdido", label: "Perdido" },
+  { value: "descartado", label: "Descartado" },
+];
+
+const SCORE_FILTER_OPTIONS = [
+  { value: "0", label: "Score: todos" },
+  { value: "60", label: "Score ≥ 60" },
+  { value: "70", label: "Score ≥ 70" },
+  { value: "80", label: "Score ≥ 80" },
+];
 
 const STATUS_LABELS: Record<string, string> = {
   nuevo:          "Nuevo",
@@ -246,30 +265,20 @@ export default function ProspectingPage() {
             onChange={e => setSearch(e.target.value)}
           />
         </div>
-        <select
-          className="bg-surface-2 border border-border text-fg-3 text-sm px-3 py-2.5 outline-none focus:border-accent"
-          value={statusFilter}
-          onChange={e => { setStatus(e.target.value as ProspectStatus | ""); }}
-        >
-          <option value="">Estado: todos</option>
-          <option value="nuevo">Nuevo</option>
-          <option value="contactado">Contactado</option>
-          <option value="interesado">Interesado</option>
-          <option value="negociacion">Negociación</option>
-          <option value="cerrado_ganado">Ganado</option>
-          <option value="cerrado_perdido">Perdido</option>
-          <option value="descartado">Descartado</option>
-        </select>
-        <select
-          className="bg-surface-2 border border-border text-fg-3 text-sm px-3 py-2.5 outline-none focus:border-accent"
-          value={minScore}
-          onChange={e => setMinScore(Number(e.target.value))}
-        >
-          <option value={0}>Score: todos</option>
-          <option value={60}>Score ≥ 60</option>
-          <option value={70}>Score ≥ 70</option>
-          <option value={80}>Score ≥ 80</option>
-        </select>
+        <div className="w-44 flex-shrink-0">
+          <Select
+            value={statusFilter}
+            onChange={v => setStatus(v as ProspectStatus | "")}
+            options={STATUS_FILTER_OPTIONS}
+          />
+        </div>
+        <div className="w-36 flex-shrink-0">
+          <Select
+            value={String(minScore)}
+            onChange={v => setMinScore(Number(v))}
+            options={SCORE_FILTER_OPTIONS}
+          />
+        </div>
       </div>
 
       {/* Barra de selección — enviar correo manual a varios a la vez */}
