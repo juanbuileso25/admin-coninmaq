@@ -198,6 +198,23 @@ export type RunLogResponse = {
   finished_at: string | null;
 };
 
+export type ProspectUpdateRequest = {
+  status?: ProspectStatus;
+  assigned_to?: string;
+  next_followup?: string;
+  company_name?: string;
+  contact_name?: string;
+  position?: string;
+  email?: string;
+  phone?: string;
+  website?: string;
+  address?: string;
+  city?: string;
+  category?: string;
+  deal_type?: string;
+  equipment?: string;
+};
+
 export type ProspectCreateRequest = {
   company_name: string;
   contact_name?: string;
@@ -2913,7 +2930,7 @@ export const api = {
       return request<ProspectResponse[]>(`/prospecting/prospects?${qs}`);
     },
     getProspect: (id: string) => request<ProspectResponse>(`/prospecting/prospects/${id}`),
-    updateProspect: (id: string, data: Partial<Pick<ProspectResponse, "status" | "assigned_to" | "next_followup" | "contact_name" | "email" | "phone">>) =>
+    updateProspect: (id: string, data: ProspectUpdateRequest) =>
       request<ProspectResponse>(`/prospecting/prospects/${id}`, { method: "PATCH", body: JSON.stringify(data) }),
     messages: (prospectId: string) => request<ProspectMessageResponse[]>(`/prospecting/prospects/${prospectId}/messages`),
     logs: (limit = 20) => request<RunLogResponse[]>(`/prospecting/logs?limit=${limit}`),
