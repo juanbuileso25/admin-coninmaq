@@ -1,6 +1,14 @@
 import { useState } from "react";
 import { AlertCircle, Loader2 } from "lucide-react";
 import { api, type ProspectCreateRequest, type ProspectResponse } from "../../services/api";
+import Select from "../../components/ui/Select";
+
+const DEAL_TYPE_OPTIONS = [
+  { value: "", label: "Sin definir" },
+  { value: "venta", label: "Venta" },
+  { value: "alquiler", label: "Alquiler" },
+  { value: "ambos", label: "Ambos" },
+];
 
 interface Props {
   onClose: () => void;
@@ -98,12 +106,11 @@ export default function AddProspectModal({ onClose, onCreated }: Props) {
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1.5">
                 <label className="text-fg-4 text-xs font-medium uppercase tracking-wider">Tipo de negocio</label>
-                <select className="input-dark" value={form.deal_type} onChange={set("deal_type")}>
-                  <option value="">Sin definir</option>
-                  <option value="venta">Venta</option>
-                  <option value="alquiler">Alquiler</option>
-                  <option value="ambos">Ambos</option>
-                </select>
+                <Select
+                  value={form.deal_type ?? ""}
+                  onChange={v => setForm(f => ({ ...f, deal_type: v }))}
+                  options={DEAL_TYPE_OPTIONS}
+                />
               </div>
               <div className="space-y-1.5">
                 <label className="text-fg-4 text-xs font-medium uppercase tracking-wider">Equipo probable</label>
