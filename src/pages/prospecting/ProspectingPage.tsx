@@ -1,10 +1,12 @@
 import { useEffect, useState } from "react";
-import { Search, Play, Users, TrendingUp, Mail, RefreshCw, ChevronRight } from "lucide-react";
+import { Search, Play, Users, TrendingUp, Mail, RefreshCw, ChevronRight, UserPlus, Send, X } from "lucide-react";
 import { toast } from "sonner";
 import { useAbility } from "../../context/AbilityContext";
 import { api, type ProspectResponse, type RunLogResponse, type ProspectStatus } from "../../services/api";
 import StatCard from "../../components/StatCard";
 import ProspectDrawer from "./ProspectDrawer";
+import AddProspectModal from "./AddProspectModal";
+import OutreachComposerModal from "./OutreachComposerModal";
 
 const STATUS_STYLES: Record<string, string> = {
   nuevo:          "bg-blue-500/15 text-blue-400 border-blue-500/30",
@@ -54,6 +56,9 @@ export default function ProspectingPage() {
   const [hasMore, setHasMore]       = useState(false);
   const [running, setRunning]       = useState<"scrape" | "followup" | null>(null);
   const [selected, setSelected]     = useState<ProspectResponse | null>(null);
+  const [checked, setChecked]       = useState<Set<string>>(new Set());
+  const [showAdd, setShowAdd]       = useState(false);
+  const [showOutreach, setShowOutreach] = useState(false);
 
   const LIMIT = 50;
 
@@ -128,6 +133,34 @@ export default function ProspectingPage() {
     setSelected(updated);
   };
 
+  const handleCreated = (created: ProspectResponse) => {
+    setProspects(prev => [created, ...prev]);
+    setShowAdd(false);
+    toast.success("Empresa agregada");
+  };
+
+  const toggleChecked = (id: string) => {
+    setChecked(prev => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id); else next.add(id);
+      return next;
+    });
+  };
+
+  const toggleCheckAllVisible = () => {
+    setChecked(prev => {
+      const allChecked = filtered.length > 0 && filtered.every(p => prev.has(p.id));
+      if (allChecked) return new Set();
+      return new Set(filtered.map(p => p.id));
+    });
+  };
+
+  const handleOutreachSent = () => {
+    setChecked(new Set());
+    load(true);
+    loadLogs();
+  };
+
   const totals = {
     total:      prospects.length,
     activos:    prospects.filter(p => ["contactado", "interesado", "negociacion"].includes(p.status)).length,
@@ -145,7 +178,14 @@ export default function ProspectingPage() {
           <p className="text-fg-5 text-sm mt-0.5">Prospectos B2B generados automáticamente</p>
         </div>
         {canCreate && (
-          <div className="flex gap-2">
+          <div className="flex gap-2 flex-wrap">
+            <button
+              onClick={() => setShowAdd(true)}
+              className="flex items-center gap-2 px-3 py-2 bg-surface-2 border border-border text-fg-3 text-sm hover:bg-surface-3 transition-colors"
+            >
+              <UserPlus size={14} />
+              Agregar empresa
+            </button>
             <button
               onClick={() => handleRun("followup")}
               disabled={!!running}
@@ -232,11 +272,41 @@ export default function ProspectingPage() {
         </select>
       </div>
 
+      {/* Barra de selección — enviar correo manual a varios a la vez */}
+      {canCreate && checked.size > 0 && (
+        <div className="flex items-center justify-between gap-3 px-4 py-3 bg-accent-muted border border-accent/30">
+          <span className="text-accent text-sm font-medium">{checked.size} seleccionado{checked.size === 1 ? "" : "s"}</span>
+          <div className="flex items-center gap-2">
+            <button
+              onClick={() => setChecked(new Set())}
+              className="flex items-center gap-1 px-3 py-1.5 text-fg-4 text-xs hover:text-fg transition-colors"
+            >
+              <X size={13} /> Cancelar
+            </button>
+            <button
+              onClick={() => setShowOutreach(true)}
+              className="flex items-center gap-2 px-3 py-1.5 bg-accent text-zinc-900 text-xs font-semibold hover:bg-accent-light transition-colors"
+            >
+              <Send size={13} /> Enviar correo
+            </button>
+          </div>
+        </div>
+      )}
+
       {/* Table */}
       <div className="bg-surface-2 border border-border overflow-x-auto">
         <table className="w-full text-sm">
           <thead>
             <tr className="border-b border-border">
+              {canCreate && (
+                <th className="px-4 py-3 w-8">
+                  <input
+                    type="checkbox"
+                    checked={filtered.length > 0 && filtered.every(p => checked.has(p.id))}
+                    onChange={toggleCheckAllVisible}
+                  />
+                </th>
+              )}
               {["Score", "Empresa", "Ciudad", "Equipo probable", "Tipo", "Estado", "Próx. seguimiento", ""].map(h => (
                 <th key={h} className="text-left px-4 py-3 text-fg-5 text-xs uppercase tracking-wider font-medium whitespace-nowrap">{h}</th>
               ))}
@@ -244,10 +314,10 @@ export default function ProspectingPage() {
           </thead>
           <tbody>
             {loading && (
-              <tr><td colSpan={8} className="px-4 py-10 text-center text-fg-5">Cargando...</td></tr>
+              <tr><td colSpan={canCreate ? 9 : 8} className="px-4 py-10 text-center text-fg-5">Cargando...</td></tr>
             )}
             {!loading && filtered.length === 0 && (
-              <tr><td colSpan={8} className="px-4 py-10 text-center text-fg-5">Sin prospectos</td></tr>
+              <tr><td colSpan={canCreate ? 9 : 8} className="px-4 py-10 text-center text-fg-5">Sin prospectos</td></tr>
             )}
             {!loading && filtered.map(p => (
               <tr
@@ -255,6 +325,11 @@ export default function ProspectingPage() {
                 className="border-b border-border hover:bg-surface-3 transition-colors cursor-pointer"
                 onClick={() => setSelected(p)}
               >
+                {canCreate && (
+                  <td className="px-4 py-3" onClick={e => e.stopPropagation()}>
+                    <input type="checkbox" checked={checked.has(p.id)} onChange={() => toggleChecked(p.id)} />
+                  </td>
+                )}
                 <td className="px-4 py-3"><ScoreBadge score={p.fit_score} /></td>
                 <td className="px-4 py-3">
                   <div className="font-medium text-fg">{p.company_name}</div>
@@ -293,6 +368,21 @@ export default function ProspectingPage() {
           prospect={selected}
           onClose={() => setSelected(null)}
           onUpdated={handleUpdated}
+        />
+      )}
+
+      {showAdd && (
+        <AddProspectModal
+          onClose={() => setShowAdd(false)}
+          onCreated={handleCreated}
+        />
+      )}
+
+      {showOutreach && (
+        <OutreachComposerModal
+          prospectIds={Array.from(checked)}
+          onClose={() => setShowOutreach(false)}
+          onSent={handleOutreachSent}
         />
       )}
     </div>

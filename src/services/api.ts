@@ -198,6 +198,44 @@ export type RunLogResponse = {
   finished_at: string | null;
 };
 
+export type ProspectCreateRequest = {
+  company_name: string;
+  contact_name?: string;
+  position?: string;
+  email?: string;
+  phone?: string;
+  website?: string;
+  address?: string;
+  city?: string;
+  category?: string;
+  deal_type?: string;
+  equipment?: string;
+};
+
+export type OutreachDraftItem = {
+  prospect_id: string;
+  company_name: string;
+  email: string | null;
+  sequence_day: number;
+  subject: string | null;
+  body: string | null;
+  error: string | null;
+};
+
+export type OutreachSendItem = {
+  prospect_id: string;
+  sequence_day: number;
+  subject: string;
+  body: string;
+};
+
+export type OutreachSendResultItem = {
+  prospect_id: string;
+  company_name: string;
+  ok: boolean;
+  error: string | null;
+};
+
 export type RunResult = {
   status: string;
   prospects_found: number;
@@ -2882,6 +2920,12 @@ export const api = {
     runScrape: () => request<RunResult>("/prospecting/run/scrape", { method: "POST" }),
     runFollowups: () => request<RunResult>("/prospecting/run/followups", { method: "POST" }),
     runTest: (max_results = 5) => request<RunResult>("/prospecting/run/test", { method: "POST", body: JSON.stringify({ max_results }) }),
+    createProspect: (data: ProspectCreateRequest) =>
+      request<ProspectResponse>("/prospecting/prospects", { method: "POST", body: JSON.stringify(data) }),
+    draftOutreach: (prospect_ids: string[]) =>
+      request<OutreachDraftItem[]>("/prospecting/outreach/draft", { method: "POST", body: JSON.stringify({ prospect_ids }) }),
+    sendOutreach: (items: OutreachSendItem[]) =>
+      request<OutreachSendResultItem[]>("/prospecting/outreach/send", { method: "POST", body: JSON.stringify({ items }) }),
   },
   spareParts: {
     list: (params?: { search?: string; category?: string; brand?: string; machine_id?: string; is_active?: boolean; page?: number; page_size?: number }) => {
