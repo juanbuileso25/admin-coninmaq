@@ -1,8 +1,23 @@
 import { useEffect, useState } from "react";
-import { X, Mail, Phone, Globe, MapPin, Calendar, MessageSquare, ChevronDown } from "lucide-react";
+import { X, Mail, Phone, Globe, MapPin, Calendar, MessageSquare, ChevronDown, Pencil, Send } from "lucide-react";
 import { toast } from "sonner";
 import { useAbility } from "../../context/AbilityContext";
-import { api, type ProspectResponse, type ProspectMessageResponse, type ProspectStatus } from "../../services/api";
+import { api, type ProspectResponse, type ProspectMessageResponse, type ProspectStatus, type ProspectUpdateRequest } from "../../services/api";
+import OutreachComposerModal from "./OutreachComposerModal";
+
+type EditableFields = {
+  company_name: string; contact_name: string; position: string;
+  email: string; phone: string; website: string; address: string;
+  city: string; category: string; deal_type: string; equipment: string;
+};
+
+function toForm(p: ProspectResponse): EditableFields {
+  return {
+    company_name: p.company_name ?? "", contact_name: p.contact_name ?? "", position: p.position ?? "",
+    email: p.email ?? "", phone: p.phone ?? "", website: p.website ?? "", address: p.address ?? "",
+    city: p.city ?? "", category: p.category ?? "", deal_type: p.deal_type ?? "", equipment: p.equipment ?? "",
+  };
+}
 
 const STATUS_OPTIONS: { value: ProspectStatus; label: string }[] = [
   { value: "nuevo",          label: "Nuevo" },
@@ -61,11 +76,16 @@ interface Props {
 export default function ProspectDrawer({ prospect, onClose, onUpdated }: Props) {
   const ability  = useAbility();
   const canEdit  = ability.can("update", "Prospecting");
+  const canSend  = ability.can("create", "Prospecting");
 
   const [messages, setMessages] = useState<ProspectMessageResponse[]>([]);
   const [status, setStatus]     = useState<ProspectStatus>(prospect.status);
   const [saving, setSaving]     = useState(false);
   const [tab, setTab]           = useState<"info" | "mensajes">("info");
+  const [editingInfo, setEditingInfo] = useState(false);
+  const [form, setForm]         = useState<EditableFields>(() => toForm(prospect));
+  const [savingInfo, setSavingInfo] = useState(false);
+  const [showOutreach, setShowOutreach] = useState(false);
 
   useEffect(() => {
     api.prospecting.messages(prospect.id).then(setMessages).catch(() => null);
@@ -85,7 +105,47 @@ export default function ProspectDrawer({ prospect, onClose, onUpdated }: Props) 
     }
   };
 
+  const startEditingInfo = () => {
+    setForm(toForm(prospect));
+    setEditingInfo(true);
+  };
+
+  const setField = (field: keyof EditableFields) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) =>
+    setForm(f => ({ ...f, [field]: e.target.value }));
+
+  const saveInfo = async () => {
+    if (!form.company_name.trim()) {
+      toast.error("El nombre de la empresa es obligatorio");
+      return;
+    }
+    setSavingInfo(true);
+    try {
+      const payload: ProspectUpdateRequest = {};
+      (Object.keys(form) as (keyof EditableFields)[]).forEach(k => {
+        const v = form[k].trim();
+        if (v) payload[k] = v;
+      });
+      const updated = await api.prospecting.updateProspect(prospect.id, payload);
+      onUpdated(updated);
+      setEditingInfo(false);
+      toast.success("Información actualizada");
+    } catch {
+      toast.error("Error al actualizar");
+    } finally {
+      setSavingInfo(false);
+    }
+  };
+
+  const handleOutreachSent = async () => {
+    try {
+      const fresh = await api.prospecting.getProspect(prospect.id);
+      onUpdated(fresh);
+    } catch { /* no bloquea el cierre del modal si falla el refresh */ }
+    setShowOutreach(false);
+  };
+
   return (
+    <>
     <div className="fixed inset-0 z-50 flex justify-end">
       {/* Backdrop */}
       <div className="absolute inset-0 bg-black/50 backdrop-blur-sm" onClick={onClose} />
@@ -94,14 +154,24 @@ export default function ProspectDrawer({ prospect, onClose, onUpdated }: Props) 
       <div className="relative w-full max-w-lg bg-surface border-l border-border flex flex-col h-full overflow-hidden animate-fade-in">
 
         {/* Header */}
-        <div className="flex items-start justify-between px-5 py-4 border-b border-border shrink-0">
-          <div>
-            <h2 className="text-fg font-bold text-base">{prospect.company_name}</h2>
+        <div className="flex items-start justify-between gap-3 px-5 py-4 border-b border-border shrink-0">
+          <div className="min-w-0">
+            <h2 className="text-fg font-bold text-base truncate">{prospect.company_name}</h2>
             <p className="text-fg-5 text-xs mt-0.5">{prospect.source} · {prospect.category ?? "sin categoría"}</p>
           </div>
-          <button onClick={onClose} className="text-fg-5 hover:text-fg transition-colors mt-0.5">
-            <X size={18} />
-          </button>
+          <div className="flex items-center gap-2 flex-shrink-0">
+            {canSend && prospect.email && (
+              <button
+                onClick={() => setShowOutreach(true)}
+                className="flex items-center gap-1.5 px-3 py-1.5 bg-accent-muted border border-accent/30 text-accent text-xs font-semibold hover:bg-accent/20 transition-colors"
+              >
+                <Send size={12} /> Enviar correo
+              </button>
+            )}
+            <button onClick={onClose} className="text-fg-5 hover:text-fg transition-colors">
+              <X size={18} />
+            </button>
+          </div>
         </div>
 
         {/* Score bar */}
@@ -140,70 +210,166 @@ export default function ProspectDrawer({ prospect, onClose, onUpdated }: Props) 
 
           {tab === "info" && (
             <>
-              {/* Datos de contacto */}
-              <div className="space-y-2">
-                {prospect.email && (
-                  <a href={`mailto:${prospect.email}`} className="flex items-center gap-2 text-sm text-fg-3 hover:text-accent transition-colors">
-                    <Mail size={14} className="text-fg-6 shrink-0" /> {prospect.email}
-                  </a>
-                )}
-                {prospect.phone && (
-                  <a href={`tel:${prospect.phone}`} className="flex items-center gap-2 text-sm text-fg-3 hover:text-accent transition-colors">
-                    <Phone size={14} className="text-fg-6 shrink-0" /> {prospect.phone}
-                  </a>
-                )}
-                {prospect.website && (
-                  <a href={prospect.website} target="_blank" rel="noopener noreferrer" className="flex items-center gap-2 text-sm text-fg-3 hover:text-accent transition-colors">
-                    <Globe size={14} className="text-fg-6 shrink-0" /> {prospect.website}
-                  </a>
-                )}
-                {prospect.address && (
-                  <div className="flex items-center gap-2 text-sm text-fg-4">
-                    <MapPin size={14} className="text-fg-6 shrink-0" /> {prospect.address}
+              {canEdit && !editingInfo && (
+                <button
+                  onClick={startEditingInfo}
+                  className="flex items-center gap-1.5 text-xs text-fg-4 hover:text-accent transition-colors"
+                >
+                  <Pencil size={12} /> Editar información
+                </button>
+              )}
+
+              {!editingInfo && (
+                <>
+                  {/* Datos de contacto */}
+                  <div className="space-y-2">
+                    {prospect.email ? (
+                      <a href={`mailto:${prospect.email}`} className="flex items-center gap-2 text-sm text-fg-3 hover:text-accent transition-colors">
+                        <Mail size={14} className="text-fg-6 shrink-0" /> {prospect.email}
+                      </a>
+                    ) : (
+                      <div className="flex items-center gap-2 text-sm text-fg-6 italic">
+                        <Mail size={14} className="text-fg-6 shrink-0" /> Sin correo — edita la información para agregarlo
+                      </div>
+                    )}
+                    {prospect.phone && (
+                      <a href={`tel:${prospect.phone}`} className="flex items-center gap-2 text-sm text-fg-3 hover:text-accent transition-colors">
+                        <Phone size={14} className="text-fg-6 shrink-0" /> {prospect.phone}
+                      </a>
+                    )}
+                    {prospect.website && (
+                      <a href={prospect.website} target="_blank" rel="noopener noreferrer" className="flex items-center gap-2 text-sm text-fg-3 hover:text-accent transition-colors">
+                        <Globe size={14} className="text-fg-6 shrink-0" /> {prospect.website}
+                      </a>
+                    )}
+                    {prospect.address && (
+                      <div className="flex items-center gap-2 text-sm text-fg-4">
+                        <MapPin size={14} className="text-fg-6 shrink-0" /> {prospect.address}
+                      </div>
+                    )}
                   </div>
-                )}
-              </div>
 
-              <div className="h-px bg-border" />
+                  <div className="h-px bg-border" />
 
-              {/* Detalles */}
-              <div className="grid grid-cols-2 gap-3 text-sm">
-                <div>
-                  <p className="text-fg-6 text-xs mb-0.5">Ciudad</p>
-                  <p className="text-fg-3">{prospect.city ?? "—"}</p>
-                </div>
-                <div>
-                  <p className="text-fg-6 text-xs mb-0.5">Rating Google</p>
-                  <p className="text-fg-3">{prospect.rating ? `⭐ ${prospect.rating}` : "—"}</p>
-                </div>
-                <div>
-                  <p className="text-fg-6 text-xs mb-0.5">Tipo de negocio</p>
-                  <p className="text-fg-3 capitalize">{prospect.deal_type ?? "—"}</p>
-                </div>
-                <div>
-                  <p className="text-fg-6 text-xs mb-0.5">Equipo probable</p>
-                  <p className="text-fg-3">{prospect.equipment ?? "—"}</p>
-                </div>
-                {prospect.next_followup && (
-                  <div className="col-span-2">
-                    <p className="text-fg-6 text-xs mb-0.5">Próximo seguimiento</p>
-                    <div className="flex items-center gap-1.5 text-fg-3">
-                      <Calendar size={13} className="text-fg-6" />
-                      {new Date(prospect.next_followup).toLocaleDateString("es-CO", { dateStyle: "long" })}
+                  {/* Detalles */}
+                  <div className="grid grid-cols-2 gap-3 text-sm">
+                    <div>
+                      <p className="text-fg-6 text-xs mb-0.5">Ciudad</p>
+                      <p className="text-fg-3">{prospect.city ?? "—"}</p>
+                    </div>
+                    <div>
+                      <p className="text-fg-6 text-xs mb-0.5">Rating Google</p>
+                      <p className="text-fg-3">{prospect.rating ? `⭐ ${prospect.rating}` : "—"}</p>
+                    </div>
+                    <div>
+                      <p className="text-fg-6 text-xs mb-0.5">Tipo de negocio</p>
+                      <p className="text-fg-3 capitalize">{prospect.deal_type ?? "—"}</p>
+                    </div>
+                    <div>
+                      <p className="text-fg-6 text-xs mb-0.5">Equipo probable</p>
+                      <p className="text-fg-3">{prospect.equipment ?? "—"}</p>
+                    </div>
+                    {prospect.next_followup && (
+                      <div className="col-span-2">
+                        <p className="text-fg-6 text-xs mb-0.5">Próximo seguimiento</p>
+                        <div className="flex items-center gap-1.5 text-fg-3">
+                          <Calendar size={13} className="text-fg-6" />
+                          {new Date(prospect.next_followup).toLocaleDateString("es-CO", { dateStyle: "long" })}
+                        </div>
+                      </div>
+                    )}
+                    <div>
+                      <p className="text-fg-6 text-xs mb-0.5">Captado</p>
+                      <p className="text-fg-5 text-xs">{new Date(prospect.created_at).toLocaleDateString("es-CO")}</p>
+                    </div>
+                    {prospect.last_contact && (
+                      <div>
+                        <p className="text-fg-6 text-xs mb-0.5">Último contacto</p>
+                        <p className="text-fg-5 text-xs">{new Date(prospect.last_contact).toLocaleDateString("es-CO")}</p>
+                      </div>
+                    )}
+                  </div>
+                </>
+              )}
+
+              {editingInfo && (
+                <div className="space-y-3">
+                  <div className="space-y-1.5">
+                    <label className="text-fg-6 text-xs">Empresa <span className="text-red-400">*</span></label>
+                    <input className="input-dark" value={form.company_name} onChange={setField("company_name")} />
+                  </div>
+                  <div className="grid grid-cols-2 gap-3">
+                    <div className="space-y-1.5">
+                      <label className="text-fg-6 text-xs">Correo</label>
+                      <input className="input-dark" type="email" value={form.email} onChange={setField("email")} placeholder="correo@empresa.com" />
+                    </div>
+                    <div className="space-y-1.5">
+                      <label className="text-fg-6 text-xs">Teléfono</label>
+                      <input className="input-dark" value={form.phone} onChange={setField("phone")} />
                     </div>
                   </div>
-                )}
-                <div>
-                  <p className="text-fg-6 text-xs mb-0.5">Captado</p>
-                  <p className="text-fg-5 text-xs">{new Date(prospect.created_at).toLocaleDateString("es-CO")}</p>
-                </div>
-                {prospect.last_contact && (
-                  <div>
-                    <p className="text-fg-6 text-xs mb-0.5">Último contacto</p>
-                    <p className="text-fg-5 text-xs">{new Date(prospect.last_contact).toLocaleDateString("es-CO")}</p>
+                  <div className="grid grid-cols-2 gap-3">
+                    <div className="space-y-1.5">
+                      <label className="text-fg-6 text-xs">Persona de contacto</label>
+                      <input className="input-dark" value={form.contact_name} onChange={setField("contact_name")} />
+                    </div>
+                    <div className="space-y-1.5">
+                      <label className="text-fg-6 text-xs">Cargo</label>
+                      <input className="input-dark" value={form.position} onChange={setField("position")} />
+                    </div>
                   </div>
-                )}
-              </div>
+                  <div className="grid grid-cols-2 gap-3">
+                    <div className="space-y-1.5">
+                      <label className="text-fg-6 text-xs">Ciudad</label>
+                      <input className="input-dark" value={form.city} onChange={setField("city")} />
+                    </div>
+                    <div className="space-y-1.5">
+                      <label className="text-fg-6 text-xs">Categoría</label>
+                      <input className="input-dark" value={form.category} onChange={setField("category")} />
+                    </div>
+                  </div>
+                  <div className="grid grid-cols-2 gap-3">
+                    <div className="space-y-1.5">
+                      <label className="text-fg-6 text-xs">Tipo de negocio</label>
+                      <select className="input-dark" value={form.deal_type} onChange={setField("deal_type")}>
+                        <option value="">Sin definir</option>
+                        <option value="venta">Venta</option>
+                        <option value="alquiler">Alquiler</option>
+                        <option value="ambos">Ambos</option>
+                      </select>
+                    </div>
+                    <div className="space-y-1.5">
+                      <label className="text-fg-6 text-xs">Equipo probable</label>
+                      <input className="input-dark" value={form.equipment} onChange={setField("equipment")} />
+                    </div>
+                  </div>
+                  <div className="space-y-1.5">
+                    <label className="text-fg-6 text-xs">Sitio web</label>
+                    <input className="input-dark" value={form.website} onChange={setField("website")} />
+                  </div>
+                  <div className="space-y-1.5">
+                    <label className="text-fg-6 text-xs">Dirección</label>
+                    <input className="input-dark" value={form.address} onChange={setField("address")} />
+                  </div>
+
+                  <div className="flex items-center gap-2 pt-1">
+                    <button
+                      onClick={saveInfo}
+                      disabled={savingInfo}
+                      className="flex-1 py-2 bg-accent-muted border border-accent/30 text-accent text-sm font-semibold hover:bg-accent/20 disabled:opacity-50 transition-colors"
+                    >
+                      {savingInfo ? "Guardando..." : "Guardar cambios"}
+                    </button>
+                    <button
+                      onClick={() => setEditingInfo(false)}
+                      disabled={savingInfo}
+                      className="px-4 py-2 text-fg-4 text-sm border border-border hover:border-border-light transition-colors"
+                    >
+                      Cancelar
+                    </button>
+                  </div>
+                </div>
+              )}
 
               <div className="h-px bg-border" />
 
@@ -253,5 +419,14 @@ export default function ProspectDrawer({ prospect, onClose, onUpdated }: Props) 
         </div>
       </div>
     </div>
+
+    {showOutreach && (
+      <OutreachComposerModal
+        prospectIds={[prospect.id]}
+        onClose={() => setShowOutreach(false)}
+        onSent={handleOutreachSent}
+      />
+    )}
+    </>
   );
 }
